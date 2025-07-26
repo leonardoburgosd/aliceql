@@ -1,111 +1,251 @@
-# Data Weaver
+# AliceQL - Administrador SQL Inteligente
 
-Data Weaver es una aplicación web desarrollada con Next.js orientada a la administración visual y asistida de bases de datos SQL. Permite gestionar conexiones, explorar esquemas, visualizar diagramas, ejecutar consultas y generar SQL mediante IA.
+AliceQL es una aplicación completa de administración de bases de datos SQL que combina herramientas visuales tradicionales con inteligencia artificial local. Permite gestionar conexiones, explorar esquemas, visualizar diagramas, ejecutar consultas y generar SQL mediante IA usando Ollama.
 
-## Arquitectura y Estructura del Proyecto
+## 🚀 Características Principales
 
-- **Next.js 15**: Framework principal para la construcción de la interfaz y el ruteo.
-- **Componentización**: Uso intensivo de componentes reutilizables en `src/components/` y subcarpetas.
-- **Estado persistente**: Uso de hooks personalizados y localStorage para persistencia de conexiones y preferencias.
-- **Estilos**: TailwindCSS, fuentes personalizadas y tokens de color inspirados en VS Code.
-- **Datos simulados**: Mock data para tablas, relaciones y procedimientos almacenados.
-- **Integración IA**: Genkit + GoogleAI para generación asistida de SQL.
+### 🔗 Gestión de Conexiones
+- **Conexiones múltiples**: Soporte para PostgreSQL y SQL Server
+- **Persistencia local**: Almacenamiento seguro de configuraciones de conexión
+- **Importación/Exportación**: Backup y restauración de conexiones
+- **Conexión por string**: Soporte para connection strings
+- **Pruebas de conexión**: Verificación automática de conectividad
+- **Debug avanzado**: Herramientas de diagnóstico de conexiones
 
-### Estructura de Carpetas
+### 🗄️ Explorador de Esquemas
+- **Navegación jerárquica**: Esquemas → Tablas → Columnas
+- **Información detallada**: Tipos de datos, restricciones, índices
+- **Procedimientos almacenados**: Visualización y gestión
+- **Filtros avanzados**: Búsqueda y filtrado de objetos
+- **Actualización en tiempo real**: Sincronización automática de cambios
 
-- `src/app/` — Entrypoints, layouts y páginas principales (conexiones, dashboard)
-- `src/components/` — Componentes UI y funcionales (formularios, diagramas, editor, sidebar, dialogs)
-- `src/hooks/` — Hooks personalizados (ej: `use-local-storage`)
-- `src/lib/` — Tipos, utilidades y datos simulados
-- `src/ai/` — Configuración de Genkit y modelos de IA
+### 📊 Diagramas de Base de Datos
+- **Visualización interactiva**: Diagramas ERD arrastrables
+- **Relaciones automáticas**: Detección de claves primarias y foráneas
+- **Organización visual**: Drag & drop de tablas
+- **Renderizado SVG**: Relaciones claras y escalables
+- **Zoom y navegación**: Controles de vista avanzados
 
-## Funcionalidades Principales
+### 💻 Editor SQL Avanzado
+- **Syntax highlighting**: Resaltado de sintaxis SQL
+- **Ejecución de consultas**: Soporte para consultas completas y selecciones
+- **Resultados tabulares**: Visualización clara de datos
+- **Manejo de errores**: Mensajes informativos y sugerencias
+- **Historial de consultas**: Registro de operaciones realizadas
 
-### 1. Gestión de Conexiones
-- Formulario para crear, editar y eliminar conexiones a bases de datos PostgreSQL y SQL Server.
-- Persistencia en localStorage (`useLocalStorage` hook).
-- Selección de conexión activa y navegación al dashboard.
+### 🤖 Inteligencia Artificial con Ollama
+- **Generación de SQL**: Consultas en lenguaje natural
+- **Modelos locales**: Integración completa con Ollama
+- **Contexto de esquema**: IA conoce la estructura de tu base de datos
+- **Revisión de consultas**: Diálogo de confirmación antes de ejecutar
+- **Historial de IA**: Aprendizaje de patrones de usuario
+- **Optimización automática**: Sugerencias de mejora de consultas
 
-### 2. Explorador de Esquema y Procedimientos
-- Sidebar con exploración jerárquica de esquemas, tablas y columnas.
-- Visualización de procedimientos almacenados agrupados por esquema.
-- Uso de datos simulados (`mockTables`, `mockStoredProcedures`).
+### 📱 Aplicación de Escritorio (Electron)
+- **Multiplataforma**: Windows, macOS y Linux
+- **Menús nativos**: Integración con el sistema operativo
+- **Almacenamiento persistente**: Configuraciones guardadas localmente
+- **Auto-actualizaciones**: Sistema de actualizaciones automáticas
+- **Diálogos de archivo**: Abrir/guardar archivos SQL nativos
 
-### 3. Visualización de Diagrama de Base de Datos
-- Renderizado interactivo de tablas y relaciones (mock).
-- Drag & drop de tablas para organización visual.
-- Detección de claves primarias y foráneas.
-- Renderizado SVG de relaciones entre tablas.
+## 🛠️ Stack Tecnológico
 
-### 4. Editor y Ejecución de SQL
-- Editor de texto para consultas SQL con resultados tabulares.
-- Simulación de ejecución y manejo de errores.
-- Botón para ejecutar consulta completa (ejecución de selección pendiente).
+### Frontend
+- **Next.js 15**: Framework React con App Router
+- **React 18**: Biblioteca de interfaz de usuario
+- **TypeScript**: Tipado estático completo
+- **TailwindCSS**: Framework de estilos utilitarios
+- **Radix UI**: Componentes accesibles y personalizables
 
-### 5. Asistente SQL con IA
-- Diálogo modal para describir consultas en lenguaje natural.
-- Generación de SQL usando IA (Genkit + GoogleAI, ver `src/ai/genkit.ts`).
-- Copia rápida del SQL generado al portapapeles.
+### Backend y APIs
+- **API Routes**: Endpoints RESTful de Next.js
+- **PostgreSQL**: Driver `pg` para conexiones
+- **SQL Server**: Driver `mssql` para conexiones
+- **Ollama**: Cliente para modelos de IA local
 
-### 6. Estado y Persistencia
-- Uso de `useLocalStorage` para sincronizar estado entre pestañas y persistir conexiones.
-- Reactividad ante cambios en el almacenamiento local.
+### Inteligencia Artificial
+- **Ollama**: Servidor local de modelos de lenguaje
+- **Genkit**: Framework de IA de Google
+- **Google AI**: Modelos de lenguaje avanzados
+- **Cache inteligente**: Optimización de respuestas
 
-### 7. Datos Simulados (Mock)
-- Estructuras de tablas, relaciones y procedimientos almacenados para pruebas y visualización.
-- Tipos definidos en `src/lib/types.ts`.
+### Aplicación de Escritorio
+- **Electron**: Framework para aplicaciones de escritorio
+- **Electron Builder**: Empaquetado y distribución
+- **Electron Store**: Almacenamiento persistente
+- **Electron Updater**: Sistema de actualizaciones
 
-## Stack Tecnológico y Dependencias
+### Utilidades
+- **React Hook Form**: Gestión de formularios
+- **Zod**: Validación de esquemas
+- **Lucide React**: Iconografía moderna
+- **Recharts**: Gráficos y visualizaciones
+- **XLSX**: Exportación a Excel
+- **Crypto-JS**: Encriptación de datos sensibles
 
-- **Next.js 15**
-- **React 18**
-- **TailwindCSS**
-- **Radix UI** (componentes accesibles)
-- **Lucide React** (iconografía)
-- **Genkit** y **@genkit-ai/googleai** (IA)
-- **Zod** (validación de formularios)
-- **React Hook Form**
+## 📁 Estructura del Proyecto
 
-## Lineamientos Visuales
+```
+aliceql/
+├── src/
+│   ├── app/                    # Páginas y API routes
+│   │   ├── api/               # Endpoints RESTful
+│   │   │   ├── ollama/        # APIs de IA
+│   │   │   ├── schema/        # APIs de esquemas
+│   │   │   ├── query/         # APIs de consultas
+│   │   │   └── procedures/    # APIs de procedimientos
+│   │   ├── dashboard/         # Panel principal
+│   │   └── page.tsx           # Página de conexiones
+│   ├── components/            # Componentes React
+│   │   ├── dashboard/         # Componentes del dashboard
+│   │   ├── ui/               # Componentes base (Radix UI)
+│   │   └── electron/         # Componentes específicos de Electron
+│   ├── hooks/                # Hooks personalizados
+│   ├── lib/                  # Utilidades y servicios
+│   └── ai/                   # Configuración de IA
+├── electron/                 # Configuración de Electron
+├── public/                   # Archivos estáticos
+└── docs/                     # Documentación
+```
 
-- Paleta inspirada en VS Code (azul oscuro, gris, acentos teal)
-- Fuentes: 'Inter' para texto, 'Source Code Pro' para código
-- Layout con sidebar colapsable y tabs
+## 🚀 Instalación y Uso
 
-## Instrucciones de Desarrollo y Ejecución
+### Prerrequisitos
+- **Node.js 18+**: Runtime de JavaScript
+- **npm o yarn**: Gestor de paquetes
+- **Ollama** (opcional): Para funcionalidades de IA
 
-1. **Instalación de dependencias**
+### Instalación
 
 ```bash
+# Clonar el repositorio
+git clone <repository-url>
+cd aliceql
+
+# Instalar dependencias
 npm install
+
+# Configurar variables de entorno (opcional)
+cp .env.example .env.local
 ```
 
-2. **Ejecución en modo desarrollo**
+### Desarrollo
 
 ```bash
+# Desarrollo web
 npm run dev
+
+# Desarrollo con Electron
+npm run electron:dev
+
+# Solo Electron (requiere build previo)
+npm run electron
 ```
 
-La app estará disponible en [http://localhost:9002](http://localhost:9002) por defecto.
-
-3. **Ejecución del entorno de IA (opcional, para SQL Assist real)**
+### Producción
 
 ```bash
-npm run genkit:dev
-```
-
-4. **Build de producción**
-
-```bash
+# Construir aplicación web
 npm run build
-npm start
+
+# Construir aplicación de escritorio
+npm run electron:dist
+
+# Construir para todas las plataformas
+npm run electron:dist-all
 ```
 
-## Notas
-- Actualmente la app utiliza datos simulados para tablas, relaciones y procedimientos.
-- La generación de SQL asistida por IA está simulada, pero la integración con Genkit está preparada para conectar con modelos reales.
-- No se almacena información sensible de conexiones (contraseñas) en localStorage.
+## 🤖 Configuración de Ollama
+
+### Instalación de Ollama
+1. Descargar desde [ollama.ai](https://ollama.ai)
+2. Instalar y ejecutar el servidor
+3. Descargar un modelo: `ollama pull llama2`
+
+### Configuración en AliceQL
+1. Abrir la aplicación
+2. Hacer clic en "Conectar a Ollama"
+3. Seleccionar modelo preferido
+4. Configurar opciones avanzadas si es necesario
+
+## 📊 Funcionalidades Avanzadas
+
+### Sistema de Historial y Aprendizaje
+- **Análisis de patrones**: Identificación de consultas frecuentes
+- **Sugerencias inteligentes**: Recomendaciones basadas en uso
+- **Mejora automática**: Optimización de consultas existentes
+- **Contexto histórico**: IA aprende de interacciones previas
+
+### Configuración de Privacidad
+- **Filtros de esquema**: Control de información compartida con IA
+- **Patrones sensibles**: Detección automática de datos confidenciales
+- **Configuración granular**: Personalización por conexión
+- **Auditoría completa**: Registro de todas las interacciones
+
+### Optimizaciones de Rendimiento
+- **Cache inteligente**: Almacenamiento de respuestas de IA
+- **Carga diferida**: Componentes cargados bajo demanda
+- **Optimización de prompts**: Reducción de tokens enviados
+- **Estrategias de recuperación**: Manejo robusto de errores
+
+### Herramientas de Exportación
+- **Múltiples formatos**: CSV, Excel, JSON
+- **Resultados personalizados**: Selección de columnas y filtros
+- **Configuración de exportación**: Opciones avanzadas
+- **Archivos SQL**: Guardado y carga de scripts
+
+## 🎨 Personalización
+
+### Temas y Estilos
+- **Inspirado en VS Code**: Paleta de colores oscura
+- **Fuentes optimizadas**: Inter para texto, Source Code Pro para código
+- **Componentes personalizables**: Sistema de diseño consistente
+- **Responsive design**: Adaptación a diferentes tamaños de pantalla
+
+### Atajos de Teclado
+- **Navegación rápida**: Atajos para funciones comunes
+- **Editor SQL**: Comandos de edición avanzados
+- **IA**: Atajos para generación de consultas
+- **Personalización**: Configuración de atajos propios
+
+## 🧪 Pruebas
+
+```bash
+# Ejecutar pruebas unitarias
+npm test
+
+# Ejecutar pruebas de integración
+npm run test:integration
+
+# Ejecutar pruebas E2E
+npm run test:e2e
+```
+
+## 📚 Documentación
+
+- **Blueprint**: Especificaciones del proyecto
+- **Optimización Ollama**: Guía de optimización de IA
+- **Troubleshooting**: Solución de problemas comunes
+- **Electron Setup**: Configuración de aplicación de escritorio
+
+## 🤝 Contribución
+
+1. Fork el proyecto
+2. Crear rama de feature (`git checkout -b feature/AmazingFeature`)
+3. Commit cambios (`git commit -m 'Add AmazingFeature'`)
+4. Push a la rama (`git push origin feature/AmazingFeature`)
+5. Abrir Pull Request
+
+## 📄 Licencia
+
+Este proyecto está bajo la Licencia MIT. Ver el archivo `LICENSE` para más detalles.
+
+## 🆘 Soporte
+
+- **Issues**: Reportar bugs en GitHub Issues
+- **Documentación**: Consultar la carpeta `docs/`
+- **Comunidad**: Unirse a las discusiones del proyecto
 
 ---
 
-Para detalles de implementación, consulta los archivos en `src/` y la documentación interna de cada componente.
+**AliceQL** - Potencia tu trabajo con bases de datos usando inteligencia artificial local.

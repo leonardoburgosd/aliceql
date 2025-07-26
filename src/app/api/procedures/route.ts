@@ -31,7 +31,7 @@ export async function POST(request: Request) {
         return NextResponse.json(procedures);
     } catch (error: any) {
         console.error('Error fetching procedures:', error);
-        return NextResponse.json({ 
+        return NextResponse.json({
             error: 'Failed to fetch stored procedures',
             message: error.message || 'Unknown error',
             details: error.code || error.name || 'No additional details'
