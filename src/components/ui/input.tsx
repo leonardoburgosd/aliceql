@@ -1,22 +1,25 @@
-import * as React from "react"
+import { forwardRef, type InputHTMLAttributes } from 'react';
+import { cn } from '../../utils/cn';
 
-import { cn } from "@/lib/utils"
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  error?: boolean;
+}
 
-const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
+export const Input = forwardRef<HTMLInputElement, InputProps>(
+  ({ className, error, ...props }, ref) => {
     return (
       <input
-        type={type}
+        ref={ref}
         className={cn(
-          "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+          'w-full bg-[#0f141d] border border-[#2b364c] rounded-md px-3 py-1.5 text-xs text-white placeholder-[#64748b] transition-all outline-none focus:border-[#4dc0b5] focus:ring-1 focus:ring-[#4dc0b5]/50 disabled:opacity-50 disabled:cursor-not-allowed',
+          error && 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/50',
           className
         )}
-        ref={ref}
         {...props}
       />
-    )
+    );
   }
-)
-Input.displayName = "Input"
+);
 
-export { Input }
+Input.displayName = 'Input';
+
