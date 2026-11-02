@@ -107,8 +107,8 @@ export function App() {
 
       {/* Main App Layout: Activity Bar + Sidebar + Main Workspace */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Leftmost Activity Bar matching DesignInspiration.png */}
-        <ActivityBar />
+        {/* Leftmost Activity Bar — hidden when on connections view */}
+        {!showConnectionList && !showConnectionForm && <ActivityBar />}
 
         {/* Tree Sidebar — hidden when on connections view */}
         {!showConnectionList && !showConnectionForm && (
