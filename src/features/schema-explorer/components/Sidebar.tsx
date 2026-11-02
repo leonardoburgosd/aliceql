@@ -1,27 +1,25 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   ChevronRight,
   ChevronDown,
-  Database,
+  FolderPlus,
+  FilePlus,
   Table as TableIcon,
   Columns,
   Key,
+  Folder,
   Code2,
-  Eye,
-  Search,
-  Play,
-  Copy,
-  Server,
-  Trash2,
+  FileCode,
+  FileText,
+  Flame,
+  Settings,
   Edit2,
-  Plus,
 } from 'lucide-react';
 import { TableInfo } from '../../../types/database';
 import { useConnectionStore } from '../../connection/stores/useConnectionStore';
 import { useSchemaStore } from '../stores/useSchemaStore';
-import { useQueryTabsStore } from '../../query-editor/stores/useQueryTabsStore';
 import { useAppStore } from '../../../stores/useAppStore';
-import { databaseService } from '../../../services/platform/databaseService';
+import { cn } from '../../../utils/cn';
 
 interface SidebarProps {
   onNewConnection: () => void;
@@ -32,324 +30,263 @@ export function Sidebar({ onNewConnection, onEditConnection }: SidebarProps) {
   const connections = useConnectionStore((s) => s.connections);
   const activeConnection = useConnectionStore((s) => s.activeConnection);
   const selectConnection = useConnectionStore((s) => s.selectConnection);
-  const deleteConnection = useConnectionStore((s) => s.deleteConnection);
 
   const schemas = useSchemaStore((s) => s.schemas);
   const isLoadingSchema = useSchemaStore((s) => s.isLoading);
-  const filterText = useSchemaStore((s) => s.filterText);
-  const setFilterText = useSchemaStore((s) => s.setFilterText);
-
-  const addTab = useQueryTabsStore((s) => s.addTab);
-  const setTabRunning = useQueryTabsStore((s) => s.setTabRunning);
-  const setTabResult = useQueryTabsStore((s) => s.setTabResult);
-  const setTabError = useQueryTabsStore((s) => s.setTabError);
-
   const sidebarWidth = useAppStore((s) => s.sidebarWidth);
+  const setSelectedTableForDetails = useAppStore((s) => s.setSelectedTableForDetails);
+  const selectedTable = useAppStore((s) => s.selectedTableForDetails);
 
-  const [expandedSchemas, setExpandedSchemas] = useState<Record<string, boolean>>({
-    public: true,
-    dbo: true,
+  const [expandedTablesGroup, setExpandedTablesGroup] = useState(true);
+  const [expandedFunctionsGroup, setExpandedFunctionsGroup] = useState(false);
+  const [expandedTables, setExpandedTables] = useState<Record<string, boolean>>({
+    'dbo.Customer': true,
+    'public.users': true,
   });
-  const [expandedTables, setExpandedTables] = useState<Record<string, boolean>>({});
-
-  const toggleSchema = (name: string) => {
-    setExpandedSchemas((prev) => ({ ...prev, [name]: !prev[name] }));
-  };
 
   const toggleTable = (id: string) => {
     setExpandedTables((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const executeQuickQuery = (sql: string, title: string) => {
-    const tabId = addTab(sql, title);
-    if (!activeConnection) return;
-
-    setTabRunning(tabId, true);
-    databaseService
-      .executeQuery(activeConnection, sql)
-      .then((res) => setTabResult(tabId, res))
-      .catch((err) => setTabError(tabId, err instanceof Error ? err.message : String(err)));
+  const handleSelectTable = (table: TableInfo) => {
+    setSelectedTableForDetails(table);
   };
 
-  const handleSelectTable100 = (table: TableInfo, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const isSqlServer = activeConnection?.db_type === 'sqlserver';
-    const query = isSqlServer
-      ? `SELECT TOP 100 *\nFROM [${table.schema}].[${table.name}];`
-      : `SELECT *\nFROM "${table.schema}"."${table.name}"\nLIMIT 100;`;
-    executeQuickQuery(query, `Ver: ${table.name}`);
-  };
-
-  const handleGenerateSelect = (table: TableInfo, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const isSqlServer = activeConnection?.db_type === 'sqlserver';
-    const cols = table.columns
-      .map((c) => (isSqlServer ? `    [${c.name}]` : `    "${c.name}"`))
-      .join(',\n');
-    const query = isSqlServer
-      ? `SELECT\n${cols}\nFROM [${table.schema}].[${table.name}];`
-      : `SELECT\n${cols}\nFROM "${table.schema}"."${table.name}";`;
-    addTab(query, `SELECT ${table.name}`);
-  };
-
-  const handleCopyName = (tableName: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(tableName);
-  };
-
-  // Filter schemas/tables
-  const filteredSchemas = schemas
-    .map((sch) => {
-      const q = filterText.toLowerCase();
-      const matchedTables = sch.tables.filter(
-        (t) => t.name.toLowerCase().includes(q) || sch.name.toLowerCase().includes(q)
-      );
-      const matchedRoutines = sch.routines.filter(
-        (r) => r.name.toLowerCase().includes(q) || sch.name.toLowerCase().includes(q)
-      );
-      return {
-        ...sch,
-        tables: matchedTables,
-        routines: matchedRoutines,
-      };
-    })
-    .filter((sch) => sch.tables.length > 0 || sch.routines.length > 0 || filterText === '');
+  // Flatten tables and routines across schemas
+  const allTables: TableInfo[] = schemas.flatMap((s) => s.tables);
+  const allRoutines = schemas.flatMap((s) => s.routines);
 
   return (
     <aside
       style={{ width: sidebarWidth }}
-      className="h-full bg-[#181f2c] border-r border-[#2b364c] flex flex-col shrink-0 text-xs select-none"
+      className="h-full bg-white dark:bg-[#181f2c] border-r border-[#e2e8f0] dark:border-[#2b364c] flex flex-col shrink-0 text-xs select-none transition-colors"
     >
-      {/* Connections Dropdown Selector */}
-      <div className="p-3 border-b border-[#2b364c] bg-[#1a2232]/80">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold text-[#94a3b8] uppercase tracking-wider flex items-center gap-1.5">
-            <Server className="w-3.5 h-3.5 text-[#4dc0b5]" />
-            <span>Conexión</span>
-          </span>
-          <div className="flex items-center gap-1">
+      {/* Top Project Selector matching DesignInspiration.png (.cansaas-project2.0) */}
+      <div className="px-3 py-2.5 border-b border-[#e2e8f0] dark:border-[#2b364c] flex items-center justify-between">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <ChevronDown className="w-3.5 h-3.5 text-[#64748b] dark:text-[#94a3b8] shrink-0" />
+          <select
+            value={activeConnection?.id || ''}
+            onChange={(e) => {
+              const found = connections.find((c) => c.id === e.target.value);
+              if (found) selectConnection(found);
+            }}
+            className="bg-transparent font-medium text-[12px] text-[#0f172a] dark:text-white truncate outline-none cursor-pointer flex-1"
+          >
+            {connections.length === 0 && <option value="">.cansaas-project2.0</option>}
+            {connections.map((c) => (
+              <option key={c.id} value={c.id} className="bg-white dark:bg-[#181f2c] text-[#0f172a] dark:text-white">
+                .{c.name.toLowerCase().replace(/\s+/g, '-')} ({c.db_type})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Quick Action Icons at top of sidebar */}
+        <div className="flex items-center gap-1 shrink-0 text-[#64748b] dark:text-[#94a3b8]">
+          <button
+            onClick={onNewConnection}
+            title="Nueva Carpeta / Conexión"
+            className="p-1 hover:text-[#0f172a] dark:hover:text-white hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] rounded cursor-pointer transition-colors"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={onNewConnection}
+            title="Nuevo Archivo / Tabla"
+            className="p-1 hover:text-[#0f172a] dark:hover:text-white hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] rounded cursor-pointer transition-colors"
+          >
+            <FilePlus className="w-3.5 h-3.5" />
+          </button>
+          {activeConnection && (
             <button
-              onClick={onNewConnection}
-              title="Nueva Conexión"
-              className="p-1 rounded hover:bg-[#222b3d] text-[#94a3b8] hover:text-[#4dc0b5] transition-colors cursor-pointer"
+              onClick={onEditConnection}
+              title="Editar Conexión"
+              className="p-1 hover:text-[#0f172a] dark:hover:text-white hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] rounded cursor-pointer transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Edit2 className="w-3 h-3" />
             </button>
-            {activeConnection && (
-              <>
-                <button
-                  onClick={onEditConnection}
-                  title="Editar Conexión Activa"
-                  className="p-1 rounded hover:bg-[#222b3d] text-[#94a3b8] hover:text-white transition-colors cursor-pointer"
-                >
-                  <Edit2 className="w-3 h-3" />
-                </button>
-                <button
-                  onClick={() => deleteConnection(activeConnection.id)}
-                  title="Eliminar Conexión"
-                  className="p-1 rounded hover:bg-[#222b3d] text-[#94a3b8] hover:text-rose-400 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </>
+          )}
+        </div>
+      </div>
+
+      {/* Main File & Schema Tree */}
+      <div className="flex-1 overflow-y-auto px-1.5 py-2 space-y-0.5 font-normal text-[#334155] dark:text-slate-300">
+        {/* Loading Indicator */}
+        {isLoadingSchema && (
+          <div className="px-3 py-2 text-[11px] text-[#7c3aed] flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#7c3aed] animate-pulse" />
+            <span>Cargando esquema...</span>
+          </div>
+        )}
+
+        {/* Tables Group (matching DesignInspiration.png) */}
+        <div>
+          <button
+            onClick={() => setExpandedTablesGroup(!expandedTablesGroup)}
+            className="w-full flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-left font-medium transition-colors cursor-pointer"
+          >
+            {expandedTablesGroup ? (
+              <ChevronDown className="w-3 h-3 text-[#64748b]" />
+            ) : (
+              <ChevronRight className="w-3 h-3 text-[#64748b]" />
             )}
-          </div>
+            <span className="text-[12px] text-[#0f172a] dark:text-white">Tables</span>
+            <span className="ml-auto text-[10px] text-[#94a3b8] px-1 rounded">
+              {allTables.length}
+            </span>
+          </button>
+
+          {expandedTablesGroup && (
+            <div className="ml-3 pl-1.5 border-l border-[#e2e8f0] dark:border-[#2b364c]/60 space-y-0.5 mt-0.5">
+              {allTables.map((table) => {
+                const tableId = `${table.schema}.${table.name}`;
+                const isTableOpen = expandedTables[tableId] ?? false;
+                const isSelected = selectedTable?.name === table.name && selectedTable?.schema === table.schema;
+
+                return (
+                  <div key={tableId} className="space-y-0.5">
+                    {/* Table Item */}
+                    <div
+                      onClick={() => {
+                        toggleTable(tableId);
+                        handleSelectTable(table);
+                      }}
+                      className={cn(
+                        'flex items-center gap-1.5 px-2 py-1 rounded-md cursor-pointer transition-colors text-[11px]',
+                        isSelected
+                          ? 'bg-[#f1f5f9] dark:bg-[#222b3d] text-[#7c3aed] dark:text-[#a78bfa] font-semibold'
+                          : 'hover:bg-[#f8fafc] dark:hover:bg-[#1e293b] text-[#334155] dark:text-slate-300'
+                      )}
+                    >
+                      {isTableOpen ? (
+                        <ChevronDown className="w-3 h-3 text-[#94a3b8]" />
+                      ) : (
+                        <ChevronRight className="w-3 h-3 text-[#94a3b8]" />
+                      )}
+                      <TableIcon className="w-3.5 h-3.5 text-[#6366f1] shrink-0" />
+                      <span className="truncate">{table.schema}.{table.name}</span>
+                    </div>
+
+                    {/* Columns Tree (matching DesignInspiration.png › columns › CustomerName) */}
+                    {isTableOpen && (
+                      <div className="ml-3.5 pl-1.5 border-l border-[#e2e8f0] dark:border-[#2b364c]/60 space-y-0.5">
+                        <div className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] text-[#94a3b8] font-mono">
+                          <ChevronDown className="w-2.5 h-2.5" />
+                          <span>columns</span>
+                        </div>
+                        {table.columns.map((col) => (
+                          <div
+                            key={col.name}
+                            className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] text-[#475569] dark:text-slate-400 hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] cursor-pointer"
+                          >
+                            {col.is_primary_key ? (
+                              <Key className="w-3 h-3 text-amber-500 shrink-0" />
+                            ) : (
+                              <Columns className="w-3 h-3 text-[#94a3b8] shrink-0" />
+                            )}
+                            <span className="truncate font-mono">{col.name}</span>
+                            <span className="ml-auto text-[9px] text-[#94a3b8] font-mono">
+                              {col.data_type}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        <select
-          value={activeConnection?.id || ''}
-          onChange={(e) => {
-            const found = connections.find((c) => c.id === e.target.value);
-            if (found) selectConnection(found);
-          }}
-          className="w-full bg-[#0f141d] border border-[#2b364c] rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#4dc0b5] cursor-pointer"
-        >
-          {connections.length === 0 && <option value="">Sin conexiones guardadas</option>}
-          {connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} ({c.db_type.toUpperCase()} - {c.database})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Search / Filter Box */}
-      <div className="p-2 border-b border-[#2b364c]">
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#64748b]" />
-          <input
-            type="text"
-            value={filterText}
-            onChange={(e) => setFilterText(e.target.value)}
-            placeholder="Buscar tablas, columnas o sp..."
-            className="w-full bg-[#0f141d] border border-[#2b364c] rounded pl-8 pr-2.5 py-1 text-xs text-white placeholder-[#64748b] focus:outline-none focus:border-[#4dc0b5]"
-          />
-        </div>
-      </div>
-
-      {/* Schema Tree Header */}
-      <div className="px-3 py-1.5 bg-[#141b27] border-b border-[#2b364c] flex items-center justify-between text-[11px] text-[#94a3b8] font-semibold">
-        <span>EXPLORADOR DE ESQUEMA</span>
-        {isLoadingSchema && <span className="text-[10px] text-[#4dc0b5] animate-pulse">Cargando...</span>}
-      </div>
-
-      {/* Schema Tree Content */}
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
-        {!activeConnection && (
-          <div className="p-4 text-center text-[#64748b]">
-            <Database className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
-            <p className="text-xs">Selecciona o crea una conexión para explorar el esquema.</p>
+        {/* Project Files (Mock visual assets matching DesignInspiration.png) */}
+        <div className="pt-1.5 space-y-0.5 text-[11px]">
+          <div className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+            <span>.gitignore</span>
           </div>
-        )}
 
-        {activeConnection && !isLoadingSchema && filteredSchemas.length === 0 && (
-          <div className="p-4 text-center text-[#64748b]">
-            <p>No se encontraron tablas ni procedimientos en el esquema.</p>
+          <div className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <FileCode className="w-3.5 h-3.5 text-sky-500" />
+            <span>build.gradle</span>
           </div>
-        )}
 
-        {filteredSchemas.map((schema) => {
-          const isSchemaOpen = expandedSchemas[schema.name] ?? false;
+          <div className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <Settings className="w-3.5 h-3.5 text-[#64748b]" />
+            <span>gradle.properties</span>
+          </div>
 
-          return (
-            <div key={schema.name} className="space-y-0.5">
-              {/* Schema Node */}
+          <div className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <FileText className="w-3.5 h-3.5 text-[#64748b]" />
+            <span>settings.gradle</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <ChevronRight className="w-3 h-3 text-[#94a3b8]" />
+            <Folder className="w-3.5 h-3.5 text-[#64748b]" />
+            <span>assets</span>
+          </div>
+
+          <div className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <span className="w-2 h-2 rotate-45 bg-emerald-500" />
+            <span>.inputcolumns</span>
+          </div>
+
+          <div className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <FileText className="w-3.5 h-3.5 text-[#94a3b8]" />
+            <span>pubspec.lock</span>
+          </div>
+
+          <div className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-[#475569] dark:text-slate-400 cursor-pointer">
+            <Flame className="w-3.5 h-3.5 text-amber-500" />
+            <span>firebase.json</span>
+          </div>
+
+          {/* Functions / Routines group */}
+          {allRoutines.length > 0 && (
+            <div>
               <button
-                onClick={() => toggleSchema(schema.name)}
-                className="w-full flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#222b3d] text-left text-slate-300 font-medium transition-colors"
+                onClick={() => setExpandedFunctionsGroup(!expandedFunctionsGroup)}
+                className="w-full flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-left font-medium transition-colors cursor-pointer"
               >
-                {isSchemaOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-[#94a3b8]" />
+                {expandedFunctionsGroup ? (
+                  <ChevronDown className="w-3 h-3 text-[#64748b]" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-[#94a3b8]" />
+                  <ChevronRight className="w-3 h-3 text-[#64748b]" />
                 )}
-                <Database className="w-3.5 h-3.5 text-[#4dc0b5]" />
-                <span className="truncate">{schema.name}</span>
-                <span className="ml-auto text-[10px] text-[#64748b] bg-[#222b3d] px-1 rounded">
-                  {schema.tables.length}
-                </span>
+                <span>functions ({allRoutines.length})</span>
               </button>
 
-              {/* Schema Children */}
-              {isSchemaOpen && (
-                <div className="ml-3 pl-2 border-l border-[#2b364c] space-y-0.5">
-                  {/* Tables and Views */}
-                  {schema.tables.map((table) => {
-                    const tableId = `${schema.name}.${table.name}`;
-                    const isTableOpen = expandedTables[tableId] ?? false;
-
-                    return (
-                      <div key={tableId} className="group relative">
-                        <div
-                          onClick={() => toggleTable(tableId)}
-                          className={`flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#222b3d] cursor-pointer text-slate-300 transition-colors ${
-                            isTableOpen ? 'bg-[#222b3d]/60 text-white' : ''
-                          }`}
-                        >
-                          {isTableOpen ? (
-                            <ChevronDown className="w-3 h-3 text-[#94a3b8]" />
-                          ) : (
-                            <ChevronRight className="w-3 h-3 text-[#94a3b8]" />
-                          )}
-                          {table.is_view ? (
-                            <Eye className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                          ) : (
-                            <TableIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          )}
-                          <span className="truncate flex-1 font-mono text-[11px]">{table.name}</span>
-
-                          {/* Quick Actions */}
-                          <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1">
-                            <button
-                              onClick={(e) => handleSelectTable100(table, e)}
-                              title="Ver primeras 100 filas"
-                              className="p-0.5 hover:bg-[#4dc0b5]/20 hover:text-[#4dc0b5] rounded text-slate-400 cursor-pointer"
-                            >
-                              <Play className="w-3 h-3 fill-current" />
-                            </button>
-                            <button
-                              onClick={(e) => handleGenerateSelect(table, e)}
-                              title="Generar SELECT"
-                              className="p-0.5 hover:bg-[#4dc0b5]/20 hover:text-[#4dc0b5] rounded text-slate-400 cursor-pointer"
-                            >
-                              <Code2 className="w-3 h-3" />
-                            </button>
-                            <button
-                              onClick={(e) => handleCopyName(table.name, e)}
-                              title="Copiar nombre"
-                              className="p-0.5 hover:bg-[#4dc0b5]/20 hover:text-[#4dc0b5] rounded text-slate-400 cursor-pointer"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Columns Tree */}
-                        {isTableOpen && (
-                          <div className="ml-4 pl-2 border-l border-[#2b364c]/70 space-y-0.5 my-0.5">
-                            {table.columns.map((col) => (
-                              <div
-                                key={col.name}
-                                className="flex items-center gap-1.5 px-1.5 py-0.5 rounded text-[11px] text-slate-300 hover:bg-[#222b3d]/50"
-                              >
-                                {col.is_primary_key ? (
-                                  <Key className="w-3 h-3 text-amber-400 shrink-0" />
-                                ) : (
-                                  <Columns className="w-3 h-3 text-[#64748b] shrink-0" />
-                                )}
-                                <span
-                                  className={`truncate font-mono ${
-                                    col.is_primary_key ? 'text-amber-200 font-semibold' : ''
-                                  }`}
-                                >
-                                  {col.name}
-                                </span>
-                                <span className="ml-auto text-[10px] text-[#64748b] font-mono">
-                                  {col.data_type}
-                                  {col.is_nullable ? '?' : ''}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {/* Stored Procedures / Routines */}
-                  {schema.routines.length > 0 && (
-                    <div className="pt-1">
-                      <div className="text-[10px] uppercase font-semibold text-[#64748b] px-2 py-0.5">
-                        Procedimientos ({schema.routines.length})
-                      </div>
-                      {schema.routines.map((routine) => (
-                        <div
-                          key={routine.name}
-                          className="flex items-center gap-1.5 px-2 py-1 rounded text-slate-300 hover:bg-[#222b3d] cursor-pointer text-[11px]"
-                          onClick={() => {
-                            const isSqlServer = activeConnection?.db_type === 'sqlserver';
-                            const execSql = isSqlServer
-                              ? `EXEC [${schema.name}].[${routine.name}];`
-                              : `CALL "${schema.name}"."${routine.name}"();`;
-                            addTab(execSql, `EXEC ${routine.name}`);
-                          }}
-                        >
-                          <Code2 className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-                          <span className="truncate font-mono">{routine.name}</span>
-                          <span className="ml-auto text-[9px] text-[#64748b] uppercase">
-                            {routine.routine_type}
-                          </span>
-                        </div>
-                      ))}
+              {expandedFunctionsGroup && (
+                <div className="ml-3.5 pl-1.5 border-l border-[#e2e8f0] dark:border-[#2b364c]/60 space-y-0.5">
+                  {allRoutines.map((r) => (
+                    <div
+                      key={r.name}
+                      className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] text-[#475569] dark:text-slate-400 hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] cursor-pointer"
+                    >
+                      <Code2 className="w-3 h-3 text-violet-500" />
+                      <span className="truncate">{r.name}</span>
                     </div>
-                  )}
+                  ))}
                 </div>
               )}
             </div>
-          );
-        })}
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Accordion Sections: TIMELINE and OUTLINE (matching DesignInspiration.png) */}
+      <div className="border-t border-[#e2e8f0] dark:border-[#2b364c] bg-[#fafbfc] dark:bg-[#1a2232]">
+        <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold tracking-wider uppercase text-[#64748b] dark:text-[#94a3b8] hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-left cursor-pointer">
+          <ChevronRight className="w-3 h-3" />
+          <span>TIMELINE</span>
+        </button>
+        <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold tracking-wider uppercase text-[#64748b] dark:text-[#94a3b8] hover:bg-[#f1f5f9] dark:hover:bg-[#222b3d] text-left cursor-pointer border-t border-[#e2e8f0] dark:border-[#2b364c]/50">
+          <ChevronRight className="w-3 h-3" />
+          <span>OUTLINE</span>
+        </button>
       </div>
     </aside>
   );
 }
-
