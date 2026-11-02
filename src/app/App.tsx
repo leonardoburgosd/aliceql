@@ -110,14 +110,16 @@ export function App() {
         {/* Leftmost Activity Bar matching DesignInspiration.png */}
         <ActivityBar />
 
-        {/* Tree Sidebar */}
-        <Sidebar
-          onNewConnection={() => {
-            setEditingConn(null);
-            setIsConnModalOpen(true);
-          }}
-          onEditConnection={handleOpenEdit}
-        />
+        {/* Tree Sidebar — hidden when on connections view */}
+        {!showConnectionList && !showConnectionForm && (
+          <Sidebar
+            onNewConnection={() => {
+              setEditingConn(null);
+              setIsConnModalOpen(true);
+            }}
+            onEditConnection={handleOpenEdit}
+          />
+        )}
 
         {/* Center Workspace depending on activeView */}
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white dark:bg-[#0f141d]">
