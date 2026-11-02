@@ -6,7 +6,12 @@ import { Sidebar } from '../features/schema-explorer';
 import { SchemaCanvas } from '../features/schema-diagram';
 import { SqlEditor, useQueryTabsStore } from '../features/query-editor';
 import { DataViewer } from '../features/data-viewer';
-import { ConnectionModal, useConnectionStore } from '../features/connection';
+import {
+  useConnectionStore,
+  ConnectionListView,
+  ConnectionFormView,
+  ConnectionModal,
+} from '../features/connection';
 import { TroubleshootingModal } from '../features/troubleshooting';
 import { useSchemaStore } from '../features/schema-explorer/stores/useSchemaStore';
 import { useAppStore } from '../stores/useAppStore';
@@ -30,16 +35,20 @@ export function App() {
   const setTabError = useQueryTabsStore((s) => s.setTabError);
 
   const activeView = useAppStore((s) => s.activeView);
+  const connectionMode = useAppStore((s) => s.connectionMode);
   const theme = useAppStore((s) => s.theme);
   const bottomPanelHeight = useAppStore((s) => s.bottomPanelHeight);
   const setBottomPanelHeight = useAppStore((s) => s.setBottomPanelHeight);
   const isBottomPanelMaximized = useAppStore((s) => s.isBottomPanelMaximized);
   const toggleBottomPanelMaximized = useAppStore((s) => s.toggleBottomPanelMaximized);
+  const goToCreateConnection = useAppStore((s) => s.goToCreateConnection);
 
-  // Modals
+  // Troubleshooting modal only
+  const [isTroubleshootingOpen, setIsTroubleshootingOpen] = useState(false);
+
+  // Quick-connect modal (used from editor/diagram when no connection is active)
   const [isConnModalOpen, setIsConnModalOpen] = useState(false);
   const [editingConn, setEditingConn] = useState<ConnectionConfig | null>(null);
-  const [isTroubleshootingOpen, setIsTroubleshootingOpen] = useState(false);
 
   // Initialize connections
   useEffect(() => {
@@ -82,14 +91,17 @@ export function App() {
     }
   };
 
+  // Computed view flags
+  const showConnectionList = activeView === 'connections' && connectionMode === 'list';
+  const showConnectionForm =
+    activeView === 'connections' &&
+    (connectionMode === 'create' || connectionMode === 'edit');
+
   return (
     <div className={`flex flex-col h-screen w-screen overflow-hidden ${theme === 'dark' ? 'dark' : ''} bg-white dark:bg-[#0f141d] text-[#0f172a] dark:text-slate-100 transition-colors`}>
       {/* Top Navbar matching DesignInspiration.png */}
       <TopNavbar
-        onOpenNewConnection={() => {
-          setEditingConn(null);
-          setIsConnModalOpen(true);
-        }}
+        onOpenNewConnection={goToCreateConnection}
         onOpenTroubleshooting={() => setIsTroubleshootingOpen(true)}
       />
 
@@ -109,6 +121,12 @@ export function App() {
 
         {/* Center Workspace depending on activeView */}
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white dark:bg-[#0f141d]">
+          {/* Connections: List View */}
+          {showConnectionList && <ConnectionListView />}
+
+          {/* Connections: Create / Edit Form */}
+          {showConnectionForm && <ConnectionFormView />}
+
           {activeView === 'diagram' && (
             <SchemaCanvas />
           )}
