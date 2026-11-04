@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Play } from 'lucide-react';
 import type { SqlEditorHandle } from '../sql/sqlMonaco';
-import { resolveSqlDialect, SQL_DIALECTS } from '../sql/dialects';
+import { resolveSqlDialect } from '../sql/dialects';
 
 interface QueryConsoleProps {
   value: string;
@@ -21,7 +21,6 @@ export function QueryConsole({
   onExecute,
 }: QueryConsoleProps) {
   const dialect = resolveSqlDialect(engine);
-  const definition = SQL_DIALECTS[dialect];
   const containerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<SqlEditorHandle | null>(null);
   const valueRef = useRef(value);
@@ -119,3 +118,4 @@ export function QueryConsole({
     </div>
   );
 }
+
