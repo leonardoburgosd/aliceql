@@ -1,51 +1,171 @@
 @import "tailwindcss";
 
+@theme {
+  /* Surface / background tokens */
+  --color-surface-dim: #111316;
+  --color-surface: #111316;
+  --color-background: #111316;
+  --color-on-background: #e2e2e6;
+  --color-on-surface: #e2e2e6;
+  --color-on-surface-variant: #c7c4d7;
+  --color-inverse-surface: #e2e2e6;
+
+  --color-surface-container-lowest: #0c0e11;
+  --color-surface-container-low: #1a1c1f;
+  --color-surface-container: #1e2023;
+  --color-surface-container-high: #282a2d;
+  --color-surface-container-highest: #333538;
+  --color-surface-variant: #333538;
+  --color-surface-bright: #37393d;
+
+  /* Accent tokens */
+  --color-primary: #c0c1ff;
+  --color-primary-container: #8083ff;
+  --color-secondary: #4edea3;
+  --color-tertiary: #7bd0ff;
+
+  /* Lines and text */
+  --color-outline: #908fa0;
+  --color-outline-variant: #464554;
+  --color-card-border: #2a2d34;
+
+  /* Feedback tokens */
+  --color-on-primary: #003822;
+  --color-error: #ffb4ab;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+
+  /* Typography */
+  --font-sans: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Geist", "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Source Code Pro", "Fira Code", Consolas, monospace;
+
+  /* Connection hub type scale */
+  --text-headline-xl: 24px;
+  --text-headline-xl--line-height: 32px;
+  --text-headline-xl--letter-spacing: -0.02em;
+  --text-headline-lg: 18px;
+  --text-headline-lg--line-height: 24px;
+  --text-headline-lg--letter-spacing: -0.015em;
+  --text-headline-md: 15px;
+  --text-headline-md--line-height: 20px;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-body-lg: 14px;
+  --text-body-lg--line-height: 20px;
+  --text-body-lg--letter-spacing: -0.005em;
+  --text-body-md: 13px;
+  --text-body-md--line-height: 18px;
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 16px;
+  --text-code-lg: 13px;
+  --text-code-lg--line-height: 20px;
+  --text-code-md: 12px;
+  --text-code-md--line-height: 16px;
+  --text-code-sm: 11px;
+  --text-code-sm--line-height: 14px;
+  --text-label-md: 11px;
+  --text-label-md--line-height: 14px;
+  --text-label-md--letter-spacing: 0.04em;
+  --text-label-mono: 10px;
+  --text-label-mono--line-height: 12px;
+  --text-label-mono--letter-spacing: 0.05em;
+
+  /* Connection hub radii */
+  --radius-hub: 2px;
+  --radius-hub-lg: 4px;
+  --radius-hub-xl: 8px;
+  --radius-hub-pill: 12px;
+
+  /* Connection hub elevation */
+  --shadow-hub-header: 0 1px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* Connection hub scrolls without visible scrollbars (docs/conexiones.html) */
+.connection-hub::-webkit-scrollbar {
+  display: none;
+}
+
+/* Connection hub palette (docs/conexiones.html).
+ * Scoped so the workspace keeps the docs/home.html tokens.
+ */
+.connection-hub {
+  --color-surface: #121316;
+  --color-background: #121316;
+  --color-surface-dim: #121316;
+  --color-on-surface: #e3e2e6;
+  --color-on-background: #e3e2e6;
+  --color-on-surface-variant: #bacbbe;
+  --color-surface-container-lowest: #0d0e11;
+  --color-surface-container-low: #1b1b1f;
+  --color-surface-container: #1f1f23;
+  --color-surface-container-high: #292a2d;
+  --color-surface-container-highest: #343538;
+  --color-surface-variant: #343538;
+  --color-surface-bright: #38393c;
+  --color-primary: #6dffba;
+  --color-primary-container: #00e599;
+  --color-secondary: #b9c7e0;
+  --color-tertiary: #ffe0bc;
+  --color-outline: #849589;
+  --color-outline-variant: #3b4a41;
+  --color-error: #ffb4ab;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+}
+
 :root {
-  --bg-canvas: #f8fafc;
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8fafc;
-  --bg-tertiary: #f1f5f9;
-  --border-color: #e2e8f0;
-  --accent-purple: #7c3aed;
-  --accent-purple-light: #ede9fe;
-  --accent-teal: #0d9488;
-  --text-main: #0f172a;
-  --text-muted: #64748b;
-  --dot-color: #cbd5e1;
+  color-scheme: dark;
+  --app-sidebar-width: 16rem;
 }
 
-.dark {
-  --bg-canvas: #0b0f19;
-  --bg-primary: #0f141d;
-  --bg-secondary: #181f2c;
-  --bg-tertiary: #222b3d;
-  --border-color: #2b364c;
-  --accent-purple: #8b5cf6;
-  --accent-purple-light: #2e1065;
-  --accent-teal: #4dc0b5;
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
-  --dot-color: #1e293b;
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+
+  html {
+    font-size: 16px;
+    background-color: var(--color-surface);
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"] {
+    user-select: text;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--bg-primary);
-  color: var(--text-main);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  user-select: none;
-  overflow: hidden;
-}
-
-/* Canvas Dot-Grid Background */
-.canvas-dot-grid {
-  background-color: var(--bg-canvas);
-  background-image: radial-gradient(var(--dot-color) 1.2px, transparent 1.2px);
-  background-size: 20px 20px;
-}
-
-/* Custom scrollbars */
+/* Custom scrollbars (design system) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -56,18 +176,38 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(255, 255, 255, 0.22);
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+/* Canvas dot-grid used by schema diagrams */
+.canvas-dot-grid {
+  background-color: var(--color-surface-dim);
+  background-image: radial-gradient(var(--color-surface-container-high) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+/* Desktop density scaling */
+@media (min-width: 2560px) {
+  html {
+    font-size: 18px;
+  }
+
+  :root {
+    --app-sidebar-width: 320px;
+  }
+}
+
+@media (min-width: 3400px) {
+  html {
+    font-size: 20px;
+  }
+
+  :root {
+    --app-sidebar-width: 380px;
+  }
 }

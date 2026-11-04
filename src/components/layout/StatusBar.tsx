@@ -1,0 +1,79 @@
+interface StatusBarProps {
+  tableName?: string;
+  rowCount?: string;
+  queryTimeMs?: number;
+  isReadOnly?: boolean;
+  databaseEngine?: string;
+  showEditorInfo?: boolean;
+}
+
+export function StatusBar({
+  tableName = 'dbo.Customer',
+  rowCount = '54,120 registros',
+  queryTimeMs = 38,
+  isReadOnly = true,
+  databaseEngine = 'PostgreSQL',
+  showEditorInfo = false,
+}: StatusBarProps) {
+  return (
+    <footer
+      id="app-status-bar"
+      className="fixed bottom-0 left-0 right-0 z-40 h-7 bg-surface-container-lowest border-t border-outline-variant/20 px-4 flex items-center justify-between text-[11px] text-on-surface-variant select-none tracking-normal"
+    >
+      <div className="flex items-center gap-3" id="footer-left-status">
+        <div className="flex items-center gap-1.5">
+          <span className="text-white font-medium" id="footer-active-table-name">
+            {tableName}
+          </span>
+        </div>
+        <span className="text-outline-variant/60">•</span>
+        <span className="text-on-surface-variant font-mono" id="footer-row-count">
+          {rowCount}
+        </span>
+        <span className="text-outline-variant/60">•</span>
+        <span className="text-outline">Query time: {queryTimeMs} ms</span>
+        <span className="text-outline-variant/60">•</span>
+        <span className="px-1.5 py-0.2 rounded text-outline text-[10px] font-mono">
+          {isReadOnly ? 'Solo lectura' : 'Escritura'}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-4 ml-auto text-[11px]">
+        {showEditorInfo && (
+          <>
+            <span className="cursor-pointer hover:text-white transition-colors" id="status-cursor-pos">
+              Ln 1, col 28
+            </span>
+            <button
+              type="button"
+              className="hover:text-white px-1.5 py-0.5 rounded transition-colors text-on-surface-variant"
+              id="status-indent-btn"
+            >
+              Spaces: 4
+            </button>
+            <button
+              type="button"
+              className="hover:text-white px-1.5 py-0.5 rounded transition-colors text-on-surface-variant"
+              id="status-encoding-btn"
+            >
+              UTF-8
+            </button>
+            <button
+              type="button"
+              className="hover:text-white px-1.5 py-0.5 rounded transition-colors text-on-surface-variant"
+              id="status-eol-btn"
+            >
+              LF
+            </button>
+            <span className="font-medium text-tertiary" id="status-language-label">
+              SQL
+            </span>
+          </>
+        )}
+        <span className="px-2 py-0.5 rounded text-tertiary text-[11px] font-medium bg-transparent">
+          {databaseEngine}
+        </span>
+      </div>
+    </footer>
+  );
+}

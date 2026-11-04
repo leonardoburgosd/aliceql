@@ -1,3 +1,2 @@
-export * from './components/SqlEditor';
+export * from './components/QueryConsole';
 export * from './stores/useQueryTabsStore';
-

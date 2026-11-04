@@ -1,24 +1,132 @@
-# Logs
-logs
-*.log
+# ===========================
+# Node.js / npm / pnpm / yarn
+# ===========================
+node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+package-lock.json.bak
+.npm
+.yarn-integrity
+.pnp.*
 
-node_modules
-dist
-dist-ssr
+# ===========================
+# Build outputs
+# ===========================
+dist/
+dist-ssr/
+build/
+out/
+
+# ===========================
+# Logs
+# ===========================
+logs/
+*.log
+
+# ===========================
+# Environment variables
+# ===========================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 *.local
 
-# Editor directories and files
+# ===========================
+# IDEs and Editors
+# ===========================
+# VS Code
 .vscode/*
 !.vscode/extensions.json
-.idea
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# JetBrains IDEs (WebStorm, IntelliJ, etc.)
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ===========================
+# Operating System
+# ===========================
+# macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+*.stackdump
+
+# Linux
+*~
+
+# ===========================
+# Tauri specific
+# ===========================
+src-tauri/target/
+src-tauri/gen/
+*.exe
+*.app
+*.dmg
+*.deb
+*.AppImage
+
+# ===========================
+# Development and temporary files
+# ===========================
+.dev-build/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+
+# ===========================
+# Testing
+# ===========================
+coverage/
+.nyc_output/
+*.lcov
+
+# ===========================
+# Misc
+# ===========================
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+.cache/

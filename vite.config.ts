@@ -16,6 +16,10 @@ export default defineConfig(() => ({
       "@": path.resolve(process.cwd(), "./src"),
     },
   },
+  build: {
+    // Monaco is loaded lazily as its own chunk (`sqlMonaco`), so its size is expected.
+    chunkSizeWarningLimit: 4000,
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

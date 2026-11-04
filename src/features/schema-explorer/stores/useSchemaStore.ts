@@ -9,7 +9,7 @@ interface SchemaState {
   filterText: string;
 
   // Actions
-  fetchSchema: (config: ConnectionConfig) => Promise<void>;
+  fetchSchema: (config: ConnectionConfig) => Promise<boolean>;
   setFilterText: (text: string) => void;
   clearSchema: () => void;
 }
@@ -25,9 +25,11 @@ export const useSchemaStore = create<SchemaState>((set) => ({
     try {
       const data = await databaseService.getSchema(config);
       set({ schemas: data, isLoading: false, error: null });
+      return true;
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
       set({ schemas: [], isLoading: false, error: errorMsg });
+      return false;
     }
   },
 

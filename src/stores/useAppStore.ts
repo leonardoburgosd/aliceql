@@ -3,8 +3,11 @@ import { TableInfo, ConnectionConfig } from '../types/database';
 
 export type MainViewType = 'connections' | 'diagram' | 'editor' | 'table';
 export type ConnectionMode = 'list' | 'create' | 'edit';
+export type AppScreen = 'connections' | 'workspace';
 
 interface AppLayoutState {
+  screen: AppScreen;
+  databaseEngine: string;
   sidebarWidth: number;
   bottomPanelHeight: number;
   isBottomPanelMaximized: boolean;
@@ -16,6 +19,8 @@ interface AppLayoutState {
   isRightPanelOpen: boolean;
 
   // Actions
+  enterWorkspace: (databaseEngine: string) => void;
+  leaveWorkspace: () => void;
   setSidebarWidth: (width: number) => void;
   setBottomPanelHeight: (height: number) => void;
   toggleBottomPanelMaximized: () => void;
@@ -30,6 +35,8 @@ interface AppLayoutState {
 }
 
 export const useAppStore = create<AppLayoutState>((set) => ({
+  screen: 'connections',
+  databaseEngine: 'PostgreSQL',
   sidebarWidth: 260,
   bottomPanelHeight: 300,
   isBottomPanelMaximized: false,
@@ -39,6 +46,10 @@ export const useAppStore = create<AppLayoutState>((set) => ({
   editingConnection: null,
   selectedTableForDetails: null,
   isRightPanelOpen: false,
+
+  enterWorkspace: (databaseEngine) =>
+    set({ screen: 'workspace', databaseEngine }),
+  leaveWorkspace: () => set({ screen: 'connections' }),
 
   setSidebarWidth: (sidebarWidth) => set({ sidebarWidth }),
   setBottomPanelHeight: (bottomPanelHeight) => set({ bottomPanelHeight }),

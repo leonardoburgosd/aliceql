@@ -1,34 +1,7 @@
 import { ConnectionConfig } from '../../types/database';
 
-const CONNECTIONS_STORAGE_KEY = 'aliceql_saved_connections_v2';
-const ACTIVE_CONNECTION_ID_KEY = 'aliceql_active_conn_id_v2';
-
-export const DEFAULT_SAMPLE_CONNECTIONS: ConnectionConfig[] = [
-  {
-    id: 'sample-pg',
-    name: 'PostgreSQL Local',
-    db_type: 'postgres',
-    host: 'localhost',
-    port: 5432,
-    user: 'postgres',
-    password: '',
-    database: 'postgres',
-    ssl: false,
-    trust_server_certificate: true,
-  },
-  {
-    id: 'sample-sqlserver',
-    name: 'SQL Server Local',
-    db_type: 'sqlserver',
-    host: 'localhost',
-    port: 1433,
-    user: 'sa',
-    password: '',
-    database: 'master',
-    ssl: false,
-    trust_server_certificate: true,
-  },
-];
+const CONNECTIONS_STORAGE_KEY = 'aliceql_saved_connections_v3';
+const ACTIVE_CONNECTION_ID_KEY = 'aliceql_active_conn_id_v3';
 
 export interface IStorageService {
   getConnections(): ConnectionConfig[];
@@ -42,13 +15,22 @@ export class LocalStorageService implements IStorageService {
     try {
       const raw = localStorage.getItem(CONNECTIONS_STORAGE_KEY);
       if (!raw) {
-        this.saveConnections(DEFAULT_SAMPLE_CONNECTIONS);
-        return DEFAULT_SAMPLE_CONNECTIONS;
+        return [];
       }
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_SAMPLE_CONNECTIONS;
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+      // Descarta conexiones de ejemplo persistidas por versiones anteriores.
+      return parsed.filter(
+        (item): item is ConnectionConfig =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as ConnectionConfig).id === 'string' &&
+          !(item as ConnectionConfig).id.startsWith('sample-')
+      );
     } catch {
-      return DEFAULT_SAMPLE_CONNECTIONS;
+      return [];
     }
   }
 

@@ -1,8 +1,8 @@
 import { Database, Plus, RefreshCw, Server, HelpCircle } from 'lucide-react';
 import { useConnectionStore } from '../../features/connection/stores/useConnectionStore';
 import { useSchemaStore } from '../../features/schema-explorer/stores/useSchemaStore';
-import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/button';
+import { Badge } from '../../components/ui/badge';
 
 interface HeaderProps {
   onOpenNewConnection: () => void;

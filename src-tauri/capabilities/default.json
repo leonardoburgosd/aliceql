@@ -1,10 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
-  "windows": ["main"],
+  "description": "Capability for the main window and ERD popout windows",
+  "windows": ["main", "erd-*"],
   "permissions": [
     "core:default",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:webview:allow-create-webview-window",
     "opener:default"
   ]
 }

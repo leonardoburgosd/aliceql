@@ -27,12 +27,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
   initializeConnections: () => {
     const saved = storageService.getConnections();
     const activeId = storageService.getActiveConnectionId();
-    let active = saved.find((c) => c.id === activeId) || null;
-
-    if (!active && saved.length > 0) {
-      active = saved[0];
-      storageService.setActiveConnectionId(active.id);
-    }
+    const active = saved.find((c) => c.id === activeId) || null;
 
     set({ connections: saved, activeConnection: active });
   },
