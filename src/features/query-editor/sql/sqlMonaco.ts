@@ -66,6 +66,7 @@ let isConfigured = false;
 
 export interface SqlEditorHandle {
   getValue(): string;
+  getSelectedText(): string;
   setValue(value: string): void;
   layout(): void;
   focus(): void;
@@ -604,6 +605,13 @@ export function createSqlEditor(container: HTMLElement, options: SqlEditorOption
 
   const handle = {
     getValue: () => model.getValue(),
+    getSelectedText: () => {
+      const selection = editor.getSelection();
+      if (!selection || selection.isEmpty()) {
+        return '';
+      }
+      return model.getValueInRange(selection);
+    },
     setValue: (value: string) => {
       if (model.getValue() !== value) {
         model.setValue(value);

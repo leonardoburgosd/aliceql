@@ -15,6 +15,12 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
 
   const query = tab.query ?? '';
 
+  const handleExecute = (getSelectedText: () => string) => {
+    const selectedText = getSelectedText();
+    const sqlToExecute = selectedText.trim() || query;
+    void run(sqlToExecute);
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex-1 flex flex-col min-h-0">
@@ -24,7 +30,7 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
           isActive={isActive}
           isRunning={isRunning}
           onChange={(nextQuery) => updateTabQuery(tab.id, nextQuery)}
-          onExecute={() => void run(query)}
+          onExecute={handleExecute}
         />
       </div>
 

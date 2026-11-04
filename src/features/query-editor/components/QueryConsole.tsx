@@ -9,7 +9,7 @@ interface QueryConsoleProps {
   isActive?: boolean;
   isRunning?: boolean;
   onChange: (value: string) => void;
-  onExecute?: () => void;
+  onExecute?: (getSelectedText: () => string) => void;
 }
 
 export function QueryConsole({
@@ -54,7 +54,10 @@ export function QueryConsole({
         value: valueRef.current,
         dialect,
         onChange: (nextValue) => onChangeRef.current(nextValue),
-        onExecute: () => onExecuteRef.current?.(),
+        onExecute: () => {
+          const getSelectedText = () => handle?.getSelectedText() ?? '';
+          onExecuteRef.current?.(getSelectedText);
+        },
       });
       handleRef.current = handle;
       setIsReady(true);
@@ -94,7 +97,10 @@ export function QueryConsole({
             type="button"
             aria-label="Ejecutar"
             title="Ejecutar consulta (Ctrl + Enter)"
-            onClick={() => onExecuteRef.current?.()}
+            onClick={() => {
+              const getSelectedText = () => handleRef.current?.getSelectedText() ?? '';
+              onExecuteRef.current?.(getSelectedText);
+            }}
             disabled={isRunning}
             className="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-secondary hover:text-secondary transition-colors flex items-center justify-center border border-outline-variant/30 shadow-sm disabled:opacity-60"
           >
