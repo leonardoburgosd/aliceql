@@ -22,6 +22,7 @@ const ENGINE_ICON: Record<ConnectionConfig['db_type'], LucideIcon> = {
 interface ConnectionHubCardProps {
   connection: ConnectionConfig;
   isConnecting: boolean;
+  isLoadingSchema?: boolean;
   onOpen: (connection: ConnectionConfig) => void;
   onDelete: (connection: ConnectionConfig) => void;
 }
@@ -29,6 +30,7 @@ interface ConnectionHubCardProps {
 export function ConnectionHubCard({
   connection,
   isConnecting,
+  isLoadingSchema = false,
   onOpen,
   onDelete,
 }: ConnectionHubCardProps) {
@@ -87,20 +89,26 @@ export function ConnectionHubCard({
         <button
           type="button"
           onClick={() => onOpen(connection)}
-          disabled={isConnecting}
+          disabled={isConnecting || isLoadingSchema}
           className={cn(
             'action-btn w-full h-8 px-3 rounded-hub-pill bg-surface-container hover:bg-surface-container-high font-display text-body-sm font-medium transition-colors flex items-center justify-center gap-1.5',
-            isConnecting
+            isConnecting || isLoadingSchema
               ? 'text-on-surface-variant cursor-wait'
               : 'text-on-surface hover:text-on-surface'
           )}
         >
-          {isConnecting ? (
+          {isConnecting || isLoadingSchema ? (
             <Loader2 className="w-4 h-4 text-primary animate-spin" strokeWidth={1.75} />
           ) : (
             <Terminal className="w-4 h-4 text-primary" strokeWidth={1.75} />
           )}
-          <span>{isConnecting ? 'Conectando…' : 'Conectar'}</span>
+          <span>
+            {isLoadingSchema 
+              ? 'Leyendo esquema…' 
+              : isConnecting 
+              ? 'Conectando…' 
+              : 'Conectar'}
+          </span>
         </button>
 
         <button
@@ -116,3 +124,4 @@ export function ConnectionHubCard({
     </article>
   );
 }
+

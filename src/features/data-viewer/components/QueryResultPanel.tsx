@@ -127,9 +127,7 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
         'flex flex-col min-h-0 rounded-xl border overflow-hidden relative',
         status === 'error'
           ? 'border-error/40 bg-error/5'
-          : status === 'success'
-            ? 'border-secondary/30 bg-secondary/5'
-            : 'border-outline-variant/30 bg-surface-container-low/60',
+          : 'border-outline-variant/30 bg-surface-container-low/60',
         className
       )}
       id="query-result-panel"
@@ -147,70 +145,83 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-outline-variant/25 shrink-0">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          {status === 'running' && (
-            <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" strokeWidth={1.75} />
-          )}
-          {status === 'success' && (
-            <CheckCircle2 className="w-4 h-4 text-secondary shrink-0" strokeWidth={1.75} />
-          )}
-          {status === 'error' && (
-            <AlertCircle className="w-4 h-4 text-error shrink-0" strokeWidth={1.75} />
-          )}
-          <span
-            className={cn(
-              'text-[12px] font-medium truncate',
-              status === 'error'
-                ? 'text-error'
-                : status === 'success'
-                  ? 'text-secondary'
-                  : 'text-on-surface-variant'
-            )}
-            id="query-result-summary"
-          >
-            {summary}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsCollapsed(true)}
-          className="p-1 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors shrink-0"
-          title="Ocultar panel"
-          aria-label="Ocultar panel"
-        >
-          <X className="w-4 h-4" strokeWidth={1.75} />
-        </button>
-      </div>
-
-      {/* Tabs - solo si hay múltiples resultados */}
+      {/* Tabs - ahora en la parte superior */}
       {status === 'success' && hasResults && results.length > 1 && (
-        <div className="flex items-center gap-1 px-2 py-1 border-b border-outline-variant/20 bg-surface-container-low/40 overflow-x-auto shrink-0">
-          {results.map((result, index) => {
-            const tableName = result.table_name || extractTableName(result.statement) || `Resultado ${index + 1}`;
-            const isActive = activeTabIndex === index;
+        <div className="flex items-center justify-between gap-1 px-2 py-1 border-b border-outline-variant/20 bg-surface-container-low/40 overflow-x-auto shrink-0">
+          <div className="flex items-center gap-1 flex-1 overflow-x-auto">
+            {results.map((result, index) => {
+              const tableName = result.table_name || extractTableName(result.statement) || `Resultado ${index + 1}`;
+              const isActive = activeTabIndex === index;
 
-            return (
-              <button
-                key={index}
-                type="button"
-                onClick={() => setActiveTabIndex(index)}
-                className={cn(
-                  'px-3 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap',
-                  isActive
-                    ? 'bg-surface-container-high text-on-surface'
-                    : 'text-on-surface-variant hover:bg-surface-container/60 hover:text-on-surface'
-                )}
-              >
-                {tableName}
-                <span className="ml-1.5 text-[10px] text-outline">
-                  ({result.rows.length})
-                </span>
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => setActiveTabIndex(index)}
+                  className={cn(
+                    'px-3 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap',
+                    isActive
+                      ? 'bg-surface-container-high text-on-surface'
+                      : 'text-on-surface-variant hover:bg-surface-container/60 hover:text-on-surface'
+                  )}
+                >
+                  {tableName}
+                  <span className="ml-1.5 text-[10px] text-outline">
+                    ({result.rows.length})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(true)}
+            className="p-1 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors shrink-0"
+            title="Ocultar panel"
+            aria-label="Ocultar panel"
+          >
+            <X className="w-4 h-4" strokeWidth={1.75} />
+          </button>
+        </div>
+      )}
+
+      {/* Tabs simple cuando solo hay 1 resultado */}
+      {status === 'success' && hasResults && results.length === 1 && (
+        <div className="flex items-center justify-between gap-2 px-2 py-1 border-b border-outline-variant/20 bg-surface-container-low/40 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-medium text-on-surface-variant">
+              {extractTableName(results[0].statement) || 'Resultados'}
+            </span>
+            <span className="text-[10px] text-outline">
+              ({results[0].rows.length} {results[0].rows.length === 1 ? 'fila' : 'filas'})
+            </span>
+          </div>
+          
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(true)}
+            className="p-1 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors shrink-0"
+            title="Ocultar panel"
+            aria-label="Ocultar panel"
+          >
+            <X className="w-4 h-4" strokeWidth={1.75} />
+          </button>
+        </div>
+      )}
+
+      {/* Botón de cerrar cuando no hay resultados pero hay error o sin resultados */}
+      {((status === 'error') || (status === 'success' && !hasResults)) && (
+        <div className="flex items-center justify-end px-2 py-1 border-b border-outline-variant/20 bg-surface-container-low/40 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(true)}
+            className="p-1 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
+            title="Ocultar panel"
+            aria-label="Ocultar panel"
+          >
+            <X className="w-4 h-4" strokeWidth={1.75} />
+          </button>
         </div>
       )}
 

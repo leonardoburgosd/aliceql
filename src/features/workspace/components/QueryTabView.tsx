@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useAppStore } from '../../../stores/useAppStore';
 import { QueryConsole } from '../../query-editor';
 import { QueryResultPanel, useSqlExecution } from '../../data-viewer';
@@ -11,10 +12,25 @@ interface QueryTabViewProps {
 
 export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
   const updateTabQuery = useWorkspaceStore((state) => state.updateTabQuery);
+  const setQueryExecutionStatus = useWorkspaceStore((state) => state.setQueryExecutionStatus);
   const databaseEngine = useAppStore((state) => state.databaseEngine);
   const { feedback, isRunning, run } = useSqlExecution();
 
   const query = tab.query ?? '';
+
+  // Actualizar el estado de ejecución cuando cambie el feedback
+  useEffect(() => {
+    if (!isActive) return;
+
+    const totalRows = feedback.results.reduce((sum, r) => sum + r.rows.length, 0);
+
+    setQueryExecutionStatus({
+      status: feedback.status,
+      executionTimeMs: feedback.executionTimeMs ?? 0,
+      statementCount: feedback.executedCount,
+      totalRows,
+    });
+  }, [feedback, isActive, setQueryExecutionStatus]);
 
   const handleExecute = (getSelectedText: () => string) => {
     const selectedText = getSelectedText();

@@ -258,12 +258,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
       >
         {!isCollapsed ? (
           <>
-            <div className="px-1 pb-1 min-w-0 flex items-center justify-between gap-2">
-              <p className="text-[11px] font-mono text-outline truncate flex-1">
-                {activeConnection
-                  ? `${activeConnection.name} · ${activeConnection.database}`
-                  : 'Sin conexión activa'}
-              </p>
+            <div className="px-1 pb-1 min-w-0 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={handleToggleCollapse}

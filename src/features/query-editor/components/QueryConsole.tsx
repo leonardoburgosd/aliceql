@@ -96,13 +96,13 @@ export function QueryConsole({
           <button
             type="button"
             aria-label="Ejecutar"
-            title="Ejecutar consulta (Ctrl + Enter)"
+            title="CTRL+ENTER"
             onClick={() => {
               const getSelectedText = () => handleRef.current?.getSelectedText() ?? '';
               onExecuteRef.current?.(getSelectedText);
             }}
             disabled={isRunning}
-            className="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-secondary hover:text-secondary transition-colors flex items-center justify-center border border-outline-variant/30 shadow-sm disabled:opacity-60"
+            className="text-secondary hover:text-secondary transition-colors disabled:opacity-60"
           >
             {isRunning ? (
               <Loader2 className="w-[18px] h-[18px] animate-spin" strokeWidth={1.75} />
@@ -110,16 +110,7 @@ export function QueryConsole({
               <Play className="w-[18px] h-[18px]" strokeWidth={1.75} />
             )}
           </button>
-
-          <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.08em] text-outline select-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-            {definition.label}
-          </span>
         </div>
-
-        <span className="hidden sm:inline text-[10px] font-mono uppercase tracking-[0.08em] text-outline/70 select-none">
-          Ctrl + Enter para ejecutar
-        </span>
       </div>
 
       <div className="flex-1 min-h-0 rounded-xl border border-outline-variant/30 bg-surface-container-low/70 overflow-hidden">

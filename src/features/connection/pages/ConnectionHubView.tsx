@@ -153,6 +153,7 @@ export function ConnectionHubView() {
                       key={connection.id}
                       connection={connection}
                       isConnecting={connectingId === connection.id}
+                      isLoadingSchema={isLoadingSchema}
                       onOpen={handleOpenConnection}
                       onDelete={handleDeleteConnection}
                     />
@@ -160,12 +161,7 @@ export function ConnectionHubView() {
                 </div>
               )}
 
-              {isLoadingSchema && (
-                <div className="flex items-center gap-2 text-body-sm text-on-surface-variant">
-                  <Loader2 className="w-4 h-4 animate-spin text-primary" strokeWidth={1.75} />
-                  <span>Conectando y leyendo el esquema del servidor…</span>
-                </div>
-              )}
+
             </div>
           </div>
         </div>

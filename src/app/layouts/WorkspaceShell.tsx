@@ -14,6 +14,7 @@ export function WorkspaceShell() {
   const syncQueryDialect = useWorkspaceStore((state) => state.syncQueryDialect);
   const tabs = useWorkspaceStore((state) => state.tabs);
   const activeTabId = useWorkspaceStore((state) => state.activeTabId);
+  const queryExecutionStatus = useWorkspaceStore((state) => state.queryExecutionStatus);
   const databaseEngine = useAppStore((state) => state.databaseEngine);
   const leaveWorkspace = useAppStore((state) => state.leaveWorkspace);
   const activeConnection = useConnectionStore((state) => state.activeConnection);
@@ -45,8 +46,12 @@ export function WorkspaceShell() {
 
       <StatusBar
         tableName={footerTableName}
-        rowCount="—"
-        queryTimeMs={0}
+        rowCount={queryExecutionStatus?.totalRows 
+          ? `${queryExecutionStatus.totalRows} ${queryExecutionStatus.totalRows === 1 ? 'fila' : 'filas'}`
+          : '—'}
+        queryTimeMs={queryExecutionStatus?.executionTimeMs ?? 0}
+        queryStatus={queryExecutionStatus?.status ?? 'idle'}
+        statementCount={queryExecutionStatus?.statementCount ?? 0}
         isReadOnly={!isQueryTab}
         databaseEngine={databaseEngine}
         showEditorInfo={isQueryTab}

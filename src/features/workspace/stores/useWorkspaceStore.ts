@@ -12,6 +12,13 @@ export interface WorkspaceTab {
   query?: string;
 }
 
+export interface QueryExecutionStatus {
+  status: 'idle' | 'running' | 'success' | 'error';
+  executionTimeMs: number;
+  statementCount: number;
+  totalRows: number;
+}
+
 export const ERD_DIAGRAM_TAB_ID = 'tab-erd-diagram';
 
 export const DEFAULT_QUERY = `SELECT *
@@ -28,6 +35,7 @@ interface WorkspaceState {
   activeTabId: string | null;
   selectedTableName: string;
   queryCounter: number;
+  queryExecutionStatus: QueryExecutionStatus | null;
 
   resetWorkspace: () => void;
   openTable: (tableName: string) => void;
@@ -42,6 +50,7 @@ interface WorkspaceState {
   setActiveTab: (id: string) => void;
   updateTabQuery: (id: string, query: string) => void;
   syncQueryDialect: (databaseEngine: string) => void;
+  setQueryExecutionStatus: (status: QueryExecutionStatus | null) => void;
 }
 
 function slugify(value: string): string {
@@ -56,6 +65,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   activeTabId: null,
   selectedTableName: '',
   queryCounter: 0,
+  queryExecutionStatus: null,
 
   resetWorkspace: () => {
     const tab: WorkspaceTab = {
@@ -70,6 +80,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       activeTabId: tab.id,
       selectedTableName: '',
       queryCounter: 1,
+      queryExecutionStatus: null,
     });
   },
 
@@ -301,5 +312,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           : tab
       ),
     }));
+  },
+
+  setQueryExecutionStatus: (status) => {
+    set({ queryExecutionStatus: status });
   },
 }));
