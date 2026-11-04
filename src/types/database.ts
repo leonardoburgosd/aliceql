@@ -48,6 +48,12 @@ export interface QueryResult {
   rows: DbValue[][];
   rows_affected: number;
   execution_time_ms: number;
+  table_name?: string | null;
+}
+
+export interface QueryResultWithMeta extends QueryResult {
+  statement: string;
+  statement_index: number;
 }
 
 export interface QueryTab {

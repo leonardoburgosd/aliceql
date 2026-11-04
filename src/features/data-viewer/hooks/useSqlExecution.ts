@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { databaseService } from '../../../services/platform/databaseService';
 import { useConnectionStore } from '../../connection/stores/useConnectionStore';
-import type { QueryResult } from '../../../types/database';
+import type { QueryResult, QueryResultWithMeta } from '../../../types/database';
 
 export type ExecutionStatus = 'idle' | 'running' | 'success' | 'error';
 
 export interface ExecutionFeedback {
   readonly status: ExecutionStatus;
   readonly error: string | null;
-  readonly result: QueryResult | null;
+  readonly results: QueryResultWithMeta[];
   readonly executedCount: number;
   readonly executionTimeMs: number | null;
 }
@@ -16,14 +16,14 @@ export interface ExecutionFeedback {
 const INITIAL_FEEDBACK: ExecutionFeedback = {
   status: 'idle',
   error: null,
-  result: null,
+  results: [],
   executedCount: 0,
   executionTimeMs: null,
 };
 
 /**
- * Ejecuta una o varias sentencias contra la conexión activa y expone el
- * resultado listo para renderizar con QueryResultPanel.
+ * Ejecuta una o varias sentencias contra la conexión activa y expone
+ * los resultados listos para renderizar con QueryResultPanel.
  */
 export function useSqlExecution() {
   const activeConnection = useConnectionStore((state) => state.activeConnection);
@@ -43,7 +43,7 @@ export function useSqlExecution() {
         setFeedback({
           status: 'error',
           error: 'No hay una conexión activa para ejecutar la sentencia.',
-          result: null,
+          results: [],
           executedCount: 0,
           executionTimeMs: null,
         });
@@ -53,22 +53,28 @@ export function useSqlExecution() {
       setFeedback({ ...INITIAL_FEEDBACK, status: 'running' });
 
       try {
-        let lastResult: QueryResult | null = null;
+        const results: QueryResultWithMeta[] = [];
         let elapsed = 0;
 
-        for (const statement of statements) {
+        for (let i = 0; i < statements.length; i++) {
+          const statement = statements[i];
           const result = await databaseService.executeQuery(activeConnection, statement);
           elapsed += result.execution_time_ms ?? 0;
 
-          if (!lastResult || result.columns.length > 0) {
-            lastResult = result;
+          // Solo agregar a results si es un SELECT (tiene columnas)
+          if (result.columns.length > 0) {
+            results.push({
+              ...result,
+              statement,
+              statement_index: i,
+            });
           }
         }
 
         setFeedback({
           status: 'success',
           error: null,
-          result: lastResult,
+          results,
           executedCount: statements.length,
           executionTimeMs: elapsed,
         });
@@ -77,7 +83,7 @@ export function useSqlExecution() {
         setFeedback({
           status: 'error',
           error: err instanceof Error ? err.message : String(err),
-          result: null,
+          results: [],
           executedCount: 0,
           executionTimeMs: null,
         });

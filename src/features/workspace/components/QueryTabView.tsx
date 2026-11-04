@@ -2,6 +2,7 @@ import { useAppStore } from '../../../stores/useAppStore';
 import { QueryConsole } from '../../query-editor';
 import { QueryResultPanel, useSqlExecution } from '../../data-viewer';
 import { useWorkspaceStore, type WorkspaceTab } from '../stores/useWorkspaceStore';
+import { splitSqlStatements } from '../../../utils/sqlParser';
 
 interface QueryTabViewProps {
   tab: WorkspaceTab;
@@ -18,7 +19,10 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
   const handleExecute = (getSelectedText: () => string) => {
     const selectedText = getSelectedText();
     const sqlToExecute = selectedText.trim() || query;
-    void run(sqlToExecute);
+    
+    // Dividir en múltiples sentencias SQL
+    const statements = splitSqlStatements(sqlToExecute);
+    void run(statements);
   };
 
   return (
@@ -34,7 +38,7 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
         />
       </div>
 
-      <QueryResultPanel feedback={feedback} className="mt-3 shrink-0 max-h-[45%]" />
+      <QueryResultPanel feedback={feedback} className="mt-3 shrink-0" />
     </div>
   );
 }
