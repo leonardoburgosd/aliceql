@@ -5,6 +5,8 @@ import {
   Braces,
   Calendar,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Columns,
   Key,
@@ -82,6 +84,15 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
     routineName: '',
   });
   const contextMenuRef = useRef<HTMLDivElement>(null);
+  
+  // Resizable and collapsible sidebar state
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(256); // 16rem = 256px
+  const [isResizing, setIsResizing] = useState(false);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const MIN_WIDTH = 200;
+  const MAX_WIDTH = 500;
+  const COLLAPSED_WIDTH = 48;
 
   const normalizedSearch = searchValue.trim().toLowerCase();
 
@@ -115,6 +126,52 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
   useEffect(() => {
     setContextMenu((current) => ({ ...current, visible: false }));
   }, [activeConnection?.id]);
+
+  // Resize handler
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isResizing) return;
+      
+      const newWidth = e.clientX;
+      if (newWidth >= MIN_WIDTH && newWidth <= MAX_WIDTH) {
+        setSidebarWidth(newWidth);
+        document.documentElement.style.setProperty('--app-sidebar-width', `${newWidth}px`);
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    if (isResizing) {
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing]);
+
+  // Update CSS variable when collapsing/expanding
+  useEffect(() => {
+    const width = isCollapsed ? COLLAPSED_WIDTH : sidebarWidth;
+    document.documentElement.style.setProperty('--app-sidebar-width', `${width}px`);
+  }, [isCollapsed, sidebarWidth]);
+
+  const handleToggleCollapse = () => {
+    setIsCollapsed((prev) => !prev);
+  };
+
+  const handleResizeStart = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    setIsResizing(true);
+  };
 
   const toggleSchema = (schemaName: string) => {
     setExpandedSchemas((current) => ({
@@ -192,37 +249,51 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
   );
 
   return (
-    <aside
-      id="app-sidebar"
-      className="fixed left-0 top-14 bottom-7 w-[var(--app-sidebar-width)] bg-surface-container-low/95 backdrop-blur-xl z-30 p-3 flex flex-col gap-2 h-[calc(100vh-84px)] overflow-y-auto"
-    >
-      <div className="px-1 pb-1 min-w-0">
-        <p className="text-[11px] font-mono text-outline truncate">
-          {activeConnection
-            ? `${activeConnection.name} · ${activeConnection.database}`
-            : 'Sin conexión activa'}
-        </p>
-      </div>
-
-      <div className="relative w-full">
-        <Search
-          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-outline w-4 h-4"
-          strokeWidth={1.75}
-        />
-        <input
-          id="tree-search"
-          type="text"
-          value={searchValue}
-          onChange={(event) => setSearchValue(event.target.value)}
-          placeholder="Buscar tablas..."
-          className="w-full pl-8 pr-2.5 py-1.5 h-[38px] bg-surface-container-highest text-on-surface placeholder:text-outline text-[12px] rounded-lg focus:outline-none focus:ring-1 focus:ring-primary border border-transparent"
-        />
-      </div>
-
-      <nav
-        className="flex-1 flex flex-col gap-1 overflow-y-auto pr-1 text-[13px] text-on-surface-variant"
-        id="tree-navigation"
+    <>
+      <aside
+        ref={sidebarRef}
+        id="app-sidebar"
+        style={{ width: isCollapsed ? COLLAPSED_WIDTH : sidebarWidth }}
+        className="fixed left-0 top-14 bottom-7 bg-surface-container-low/95 backdrop-blur-xl z-30 p-3 flex flex-col gap-2 h-[calc(100vh-84px)] overflow-hidden transition-[width] duration-200"
       >
+        {!isCollapsed ? (
+          <>
+            <div className="px-1 pb-1 min-w-0 flex items-center justify-between gap-2">
+              <p className="text-[11px] font-mono text-outline truncate flex-1">
+                {activeConnection
+                  ? `${activeConnection.name} · ${activeConnection.database}`
+                  : 'Sin conexión activa'}
+              </p>
+              <button
+                type="button"
+                onClick={handleToggleCollapse}
+                className="shrink-0 p-1 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
+                title="Colapsar panel"
+                aria-label="Colapsar panel"
+              >
+                <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div className="relative w-full">
+              <Search
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-outline w-4 h-4"
+                strokeWidth={1.75}
+              />
+              <input
+                id="tree-search"
+                type="text"
+                value={searchValue}
+                onChange={(event) => setSearchValue(event.target.value)}
+                placeholder="Buscar tablas..."
+                className="w-full pl-8 pr-2.5 py-1.5 h-[38px] bg-surface-container-highest text-on-surface placeholder:text-outline text-[12px] rounded-lg focus:outline-none focus:ring-1 focus:ring-primary border border-transparent"
+              />
+            </div>
+
+            <nav
+              className="flex-1 flex flex-col gap-1 overflow-y-auto pr-1 text-[13px] text-on-surface-variant"
+              id="tree-navigation"
+            >
         {isLoading && (
           <div className="flex items-center gap-2 px-2 py-2 text-[12px] text-primary">
             <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
@@ -477,6 +548,36 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
           </div>
         )}
       </nav>
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-4 pt-2">
+            <button
+              type="button"
+              onClick={handleToggleCollapse}
+              className="p-2 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
+              title="Expandir panel"
+              aria-label="Expandir panel"
+            >
+              <ChevronRight className="w-5 h-5" strokeWidth={1.75} />
+            </button>
+            <div className="flex flex-col items-center gap-3 text-outline">
+              <TableIcon className="w-5 h-5" strokeWidth={1.75} />
+              <Code2 className="w-5 h-5" strokeWidth={1.75} />
+            </div>
+          </div>
+        )}
+        
+        {/* Resize handle */}
+        {!isCollapsed && (
+          <div
+            onMouseDown={handleResizeStart}
+            className="absolute top-0 right-0 bottom-0 w-1 cursor-col-resize hover:bg-primary/30 active:bg-primary/50 transition-colors group"
+            title="Arrastrar para redimensionar"
+          >
+            <div className="absolute inset-y-0 -right-1 w-3" />
+          </div>
+        )}
+      </aside>
 
       {contextMenu.visible && createPortal(
         <div
@@ -541,6 +642,6 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
           }}
         />
       )}
-    </aside>
+    </>
   );
 }
