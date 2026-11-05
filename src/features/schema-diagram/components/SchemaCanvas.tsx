@@ -45,6 +45,7 @@ export function SchemaCanvas() {
       schema: 'dbo',
       name: 'Customer',
       is_view: false,
+      foreign_keys: [],
       columns: [
         { name: 'plan_id', data_type: 'Integer', is_nullable: false, is_primary_key: true },
         { name: 'name', data_type: 'Character', is_nullable: false, is_primary_key: false },
@@ -57,6 +58,7 @@ export function SchemaCanvas() {
       schema: 'dbo',
       name: 'OrderItem',
       is_view: false,
+      foreign_keys: [],
       columns: [
         { name: 'subscription_id', data_type: 'Character', is_nullable: false, is_primary_key: true },
         { name: 'plan_id', data_type: 'Integer', is_nullable: false, is_primary_key: false },
@@ -69,6 +71,7 @@ export function SchemaCanvas() {
       schema: 'dbo',
       name: 'Supplies',
       is_view: false,
+      foreign_keys: [],
       columns: [
         { name: 'item_id', data_type: 'Character', is_nullable: false, is_primary_key: true },
         { name: 'plan_id', data_type: 'Integer', is_nullable: false, is_primary_key: false },
@@ -81,6 +84,7 @@ export function SchemaCanvas() {
       schema: 'dbo',
       name: 'Users',
       is_view: false,
+      foreign_keys: [],
       columns: [
         { name: 'user_id', data_type: 'Integer', is_nullable: false, is_primary_key: true },
         { name: 'first_name', data_type: 'Character', is_nullable: false, is_primary_key: false },

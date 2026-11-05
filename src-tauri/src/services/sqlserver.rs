@@ -5,7 +5,7 @@ use tokio::net::TcpStream;
 use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 use serde_json::Value;
 
-use crate::models::{ColumnInfo, ConnectionConfig, QueryResult, RoutineInfo, SchemaInfo, TableInfo};
+use crate::models::{ColumnInfo, ConnectionConfig, ForeignKeyInfo, QueryResult, RoutineInfo, SchemaInfo, TableInfo};
 
 async fn create_client(config: &ConnectionConfig) -> Result<Client<Compat<TcpStream>>, String> {
     let mut tiberius_cfg = Config::new();
@@ -227,6 +227,35 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
         .await
         .map_err(|e| e.to_string())?;
 
+    // Consulta para obtener foreign keys
+    let fk_sql = r#"
+        SELECT 
+            s.name AS schema_name,
+            t.name AS table_name,
+            c.name AS column_name,
+            rs.name AS referenced_schema_name,
+            rt.name AS referenced_table_name,
+            rc.name AS referenced_column_name
+        FROM sys.foreign_key_columns fkc
+        JOIN sys.objects fk ON fkc.constraint_object_id = fk.object_id
+        JOIN sys.tables t ON fkc.parent_object_id = t.object_id
+        JOIN sys.schemas s ON t.schema_id = s.schema_id
+        JOIN sys.columns c ON fkc.parent_object_id = c.object_id AND fkc.parent_column_id = c.column_id
+        JOIN sys.tables rt ON fkc.referenced_object_id = rt.object_id
+        JOIN sys.schemas rs ON rt.schema_id = rs.schema_id
+        JOIN sys.columns rc ON fkc.referenced_object_id = rc.object_id AND fkc.referenced_column_id = rc.column_id
+        WHERE t.is_ms_shipped = 0
+        ORDER BY s.name, t.name, c.name;
+    "#;
+
+    let fk_rows = client
+        .simple_query(fk_sql)
+        .await
+        .map_err(|e| format!("Error consultando foreign keys: {}", e))?
+        .into_first_result()
+        .await
+        .map_err(|e| e.to_string())?;
+
     let mut columns_map: HashMap<(String, String), Vec<ColumnInfo>> = HashMap::new();
     for row in column_rows {
         let schema_name = row.get::<&str, _>(0).unwrap_or("").to_string();
@@ -249,6 +278,27 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
             });
     }
 
+    // Procesar foreign keys
+    let mut fk_map: HashMap<(String, String), Vec<ForeignKeyInfo>> = HashMap::new();
+    for row in fk_rows {
+        let schema_name = row.get::<&str, _>(0).unwrap_or("").to_string();
+        let table_name = row.get::<&str, _>(1).unwrap_or("").to_string();
+        let col_name = row.get::<&str, _>(2).unwrap_or("").to_string();
+        let ref_schema = row.get::<&str, _>(3).unwrap_or("").to_string();
+        let ref_table = row.get::<&str, _>(4).unwrap_or("").to_string();
+        let ref_col = row.get::<&str, _>(5).unwrap_or("").to_string();
+
+        fk_map
+            .entry((schema_name, table_name))
+            .or_default()
+            .push(ForeignKeyInfo {
+                column_name: col_name,
+                referenced_table_schema: ref_schema,
+                referenced_table_name: ref_table,
+                referenced_column_name: ref_col,
+            });
+    }
+
     let mut schema_map: HashMap<String, SchemaInfo> = HashMap::new();
 
     for row in table_rows {
@@ -257,6 +307,10 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
         let is_view = row.get::<i32, _>(2).unwrap_or(0) == 1;
 
         let cols = columns_map
+            .remove(&(schema_name.clone(), table_name.clone()))
+            .unwrap_or_default();
+
+        let fks = fk_map
             .remove(&(schema_name.clone(), table_name.clone()))
             .unwrap_or_default();
 
@@ -273,6 +327,7 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
             name: table_name,
             is_view,
             columns: cols,
+            foreign_keys: fks,
         });
     }
 

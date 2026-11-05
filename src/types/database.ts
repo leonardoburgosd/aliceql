@@ -13,6 +13,13 @@ export interface ConnectionConfig {
   trust_server_certificate: boolean;
 }
 
+export interface ForeignKeyInfo {
+  column_name: string;
+  referenced_table_schema: string;
+  referenced_table_name: string;
+  referenced_column_name: string;
+}
+
 export interface ColumnInfo {
   name: string;
   data_type: string;
@@ -26,6 +33,7 @@ export interface TableInfo {
   name: string;
   is_view: boolean;
   columns: ColumnInfo[];
+  foreign_keys: ForeignKeyInfo[];
 }
 
 export interface RoutineInfo {

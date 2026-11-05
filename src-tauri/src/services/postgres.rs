@@ -4,7 +4,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{Column, Row, TypeInfo};
 use serde_json::Value;
 
-use crate::models::{ColumnInfo, ConnectionConfig, QueryResult, RoutineInfo, SchemaInfo, TableInfo};
+use crate::models::{ColumnInfo, ConnectionConfig, ForeignKeyInfo, QueryResult, RoutineInfo, SchemaInfo, TableInfo};
 
 fn get_connect_options(config: &ConnectionConfig) -> PgConnectOptions {
     let mut options = PgConnectOptions::new()
@@ -271,6 +271,32 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
         .await
         .map_err(|e| format!("Error consultando rutinas Postgres: {}", e))?;
 
+    // Consulta para obtener foreign keys
+    let fk_sql = r#"
+        SELECT 
+            kcu.table_schema,
+            kcu.table_name,
+            kcu.column_name,
+            ccu.table_schema AS referenced_table_schema,
+            ccu.table_name AS referenced_table_name,
+            ccu.column_name AS referenced_column_name
+        FROM information_schema.table_constraints AS tc
+        JOIN information_schema.key_column_usage AS kcu
+          ON tc.constraint_name = kcu.constraint_name
+          AND tc.table_schema = kcu.table_schema
+        JOIN information_schema.constraint_column_usage AS ccu
+          ON ccu.constraint_name = tc.constraint_name
+          AND ccu.table_schema = tc.table_schema
+        WHERE tc.constraint_type = 'FOREIGN KEY'
+          AND tc.table_schema NOT IN ('pg_catalog', 'information_schema')
+        ORDER BY kcu.table_schema, kcu.table_name, kcu.column_name;
+    "#;
+
+    let fk_rows = sqlx::query(fk_sql)
+        .fetch_all(&pool)
+        .await
+        .map_err(|e| format!("Error consultando foreign keys Postgres: {}", e))?;
+
     let mut columns_map: HashMap<(String, String), Vec<ColumnInfo>> = HashMap::new();
     for row in column_rows {
         let schema_name: String = row.try_get(0).unwrap_or_default();
@@ -293,6 +319,27 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
             });
     }
 
+    // Procesar foreign keys
+    let mut fk_map: HashMap<(String, String), Vec<ForeignKeyInfo>> = HashMap::new();
+    for row in fk_rows {
+        let schema_name: String = row.try_get(0).unwrap_or_default();
+        let table_name: String = row.try_get(1).unwrap_or_default();
+        let col_name: String = row.try_get(2).unwrap_or_default();
+        let ref_schema: String = row.try_get(3).unwrap_or_default();
+        let ref_table: String = row.try_get(4).unwrap_or_default();
+        let ref_col: String = row.try_get(5).unwrap_or_default();
+
+        fk_map
+            .entry((schema_name, table_name))
+            .or_default()
+            .push(ForeignKeyInfo {
+                column_name: col_name,
+                referenced_table_schema: ref_schema,
+                referenced_table_name: ref_table,
+                referenced_column_name: ref_col,
+            });
+    }
+
     let mut schema_map: HashMap<String, SchemaInfo> = HashMap::new();
 
     for row in table_rows {
@@ -301,6 +348,10 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
         let is_view: bool = row.try_get(2).unwrap_or(false);
 
         let cols = columns_map
+            .remove(&(schema_name.clone(), table_name.clone()))
+            .unwrap_or_default();
+
+        let fks = fk_map
             .remove(&(schema_name.clone(), table_name.clone()))
             .unwrap_or_default();
 
@@ -317,6 +368,7 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
             name: table_name,
             is_view,
             columns: cols,
+            foreign_keys: fks,
         });
     }
 

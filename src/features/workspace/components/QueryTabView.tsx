@@ -18,13 +18,6 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
 
   const query = tab.query ?? '';
 
-  // Debug: ver el estado del feedback
-  console.log('QueryTabView - feedback:', {
-    status: feedback.status,
-    resultsLength: feedback.results.length,
-    shouldShow: feedback.status !== 'idle' || feedback.results.length > 0
-  });
-
   // Actualizar el estado de ejecución cuando cambie el feedback
   useEffect(() => {
     if (!isActive) return;

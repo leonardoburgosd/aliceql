@@ -37,6 +37,13 @@ interface PanState {
   scrollTop: number;
 }
 
+interface Relationship {
+  from: string; // tabla origen
+  to: string; // tabla destino
+  fromColumn: string; // columna con FK
+  toColumn: string; // columna referenciada (normalmente PK)
+}
+
 const NODE_WIDTH = 240;
 const NODE_GAP_X = 300;
 const NODE_GAP_Y = 260;
@@ -82,6 +89,38 @@ function nodeHeight(table: TableInfo | undefined): number {
   return HEADER_HEIGHT + visibleRows * ROW_HEIGHT + overflowRow + 8;
 }
 
+/**
+ * Obtiene las relaciones reales de las tablas basándose en las foreign keys
+ */
+function getRelationshipsFromForeignKeys(
+  tableNames: string[],
+  tableIndex: Map<string, TableInfo>
+): Relationship[] {
+  const relationships: Relationship[] = [];
+
+  tableNames.forEach((tableName) => {
+    const table = tableIndex.get(tableName);
+    if (!table) return;
+
+    table.foreign_keys.forEach((fk) => {
+      // Construir el nombre completo de la tabla referenciada
+      const referencedTableName = `${fk.referenced_table_schema}.${fk.referenced_table_name}`;
+      
+      // Verificar que la tabla referenciada esté en el diagrama
+      if (tableNames.includes(referencedTableName)) {
+        relationships.push({
+          from: tableName,
+          to: referencedTableName,
+          fromColumn: fk.column_name,
+          toColumn: fk.referenced_column_name,
+        });
+      }
+    });
+  });
+
+  return relationships;
+}
+
 export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps) {
   const schemas = useSchemaStore((state) => state.schemas);
   const [positions, setPositions] = useState<Record<string, NodePosition>>({});
@@ -102,6 +141,10 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
     });
     return index;
   }, [schemas]);
+
+  const relationships = useMemo(() => {
+    return getRelationshipsFromForeignKeys(tableNames, tableIndex);
+  }, [tableNames, tableIndex]);
 
   const selectionKey = tableNames.join('|');
 
@@ -416,6 +459,71 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
               height: `max(100%, ${canvasContentHeight}px)`,
             }}
           >
+            {/* SVG para dibujar las relaciones */}
+            <svg
+              className="absolute inset-0 pointer-events-none z-10"
+              style={{
+                width: canvasContentWidth,
+                height: canvasContentHeight,
+              }}
+            >
+              <defs>
+                <marker
+                  id="arrowhead"
+                  markerWidth="10"
+                  markerHeight="10"
+                  refX="9"
+                  refY="3"
+                  orient="auto"
+                  markerUnits="strokeWidth"
+                >
+                  <path d="M0,0 L0,6 L9,3 z" fill="#8083ff" />
+                </marker>
+              </defs>
+              
+              {relationships.map((rel, index) => {
+                const fromIndex = tableNames.indexOf(rel.from);
+                const toIndex = tableNames.indexOf(rel.to);
+                
+                if (fromIndex === -1 || toIndex === -1) return null;
+                
+                const fromTable = tableIndex.get(rel.from);
+                const toTable = tableIndex.get(rel.to);
+                
+                if (!fromTable || !toTable) return null;
+                
+                const fromBounds = getBounds(rel.from, fromIndex, fromTable);
+                const toBounds = getBounds(rel.to, toIndex, toTable);
+                
+                // Punto de salida: centro-derecha del nodo origen
+                const x1 = fromBounds.x + NODE_WIDTH - worldBounds.minX + CANVAS_PADDING;
+                const y1 = fromBounds.y + fromBounds.height / 2 - worldBounds.minY + CANVAS_PADDING;
+                
+                // Punto de llegada: centro-izquierda del nodo destino
+                const x2 = toBounds.x - worldBounds.minX + CANVAS_PADDING;
+                const y2 = toBounds.y + toBounds.height / 2 - worldBounds.minY + CANVAS_PADDING;
+                
+                // Crear una curva bezier suave
+                const controlOffset = Math.abs(x2 - x1) * 0.5;
+                const cx1 = x1 + controlOffset;
+                const cx2 = x2 - controlOffset;
+                
+                const pathD = `M ${x1},${y1} C ${cx1},${y1} ${cx2},${y2} ${x2},${y2}`;
+                
+                return (
+                  <path
+                    key={`${rel.from}-${rel.fromColumn}-${rel.to}-${index}`}
+                    d={pathD}
+                    stroke="#8083ff"
+                    strokeWidth="2"
+                    fill="none"
+                    opacity="0.6"
+                    markerEnd="url(#arrowhead)"
+                  />
+                );
+              })}
+            </svg>
+
             {tableNames.map((tableName, index) => {
               const table = tableIndex.get(tableName);
 

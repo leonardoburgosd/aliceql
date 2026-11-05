@@ -1,6 +1,14 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ForeignKeyInfo {
+    pub column_name: String,
+    pub referenced_table_schema: String,
+    pub referenced_table_name: String,
+    pub referenced_column_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ColumnInfo {
     pub name: String,
     pub data_type: String,
@@ -15,6 +23,7 @@ pub struct TableInfo {
     pub name: String,
     pub is_view: bool,
     pub columns: Vec<ColumnInfo>,
+    pub foreign_keys: Vec<ForeignKeyInfo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
