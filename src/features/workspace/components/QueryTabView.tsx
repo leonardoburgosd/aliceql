@@ -18,6 +18,13 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
 
   const query = tab.query ?? '';
 
+  // Debug: ver el estado del feedback
+  console.log('QueryTabView - feedback:', {
+    status: feedback.status,
+    resultsLength: feedback.results.length,
+    shouldShow: feedback.status !== 'idle' || feedback.results.length > 0
+  });
+
   // Actualizar el estado de ejecución cuando cambie el feedback
   useEffect(() => {
     if (!isActive) return;
@@ -41,9 +48,11 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
     void run(statements);
   };
 
+  const shouldShowPanel = feedback.status !== 'idle' || feedback.results.length > 0;
+
   return (
-    <div className="flex-1 flex flex-col min-h-0 gap-3">
-      <div className="flex-1 min-h-0 overflow-hidden">
+    <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col min-h-0">
         <QueryConsole
           value={query}
           engine={databaseEngine}
@@ -54,9 +63,11 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
         />
       </div>
 
-      <div className="shrink-0">
-        <QueryResultPanel feedback={feedback} />
-      </div>
+      {shouldShowPanel && (
+        <div className="shrink-0 mt-3">
+          <QueryResultPanel feedback={feedback} />
+        </div>
+      )}
     </div>
   );
 }
