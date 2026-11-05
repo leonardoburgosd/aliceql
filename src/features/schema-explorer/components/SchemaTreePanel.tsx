@@ -254,7 +254,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
         ref={sidebarRef}
         id="app-sidebar"
         style={{ width: isCollapsed ? COLLAPSED_WIDTH : sidebarWidth }}
-        className="fixed left-0 top-14 bottom-7 bg-surface-container-low/95 backdrop-blur-xl z-30 p-3 flex flex-col gap-2 h-[calc(100vh-84px)] overflow-hidden transition-[width] duration-200"
+        className="fixed left-0 top-8 bottom-7 bg-surface-container-low/95 backdrop-blur-xl z-30 p-3 flex flex-col gap-2 h-[calc(100vh-56px)] overflow-hidden transition-[width] duration-200"
       >
         {!isCollapsed ? (
           <>

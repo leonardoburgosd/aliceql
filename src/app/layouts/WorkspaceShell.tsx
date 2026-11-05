@@ -38,7 +38,7 @@ export function WorkspaceShell() {
       <SchemaTreePanel activeTableName={selectedTableName} onOpenTable={openTable} onOpenErd={openErd} />
 
       <div className="pl-[var(--app-sidebar-width)] h-screen max-h-screen flex flex-col overflow-hidden">
-        <main className="w-full pt-14 pb-7 bg-surface flex-1 flex flex-col overflow-hidden h-[calc(100vh-28px)]">
+        <main className="w-full pt-0 pb-7 bg-surface flex-1 flex flex-col overflow-hidden" style={{ marginTop: '32px' }}>
           <WorkspaceTabs />
           <WorkspaceContent />
         </main>

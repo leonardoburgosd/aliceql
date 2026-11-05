@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Search, Table, X } from 'lucide-react';
+import { ArrowLeft, Search, Table, X as XIcon, Minus, Square } from 'lucide-react';
 import { useSchemaStore } from '../../features/schema-explorer';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 interface AppHeaderProps {
   onOpenTable: (tableName: string) => void;
@@ -13,6 +14,12 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isClearVisible, setIsClearVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const appWindow = getCurrentWindow();
+
+  const handleMinimize = () => appWindow.minimize();
+  const handleMaximize = () => appWindow.toggleMaximize();
+  const handleClose = () => appWindow.close();
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -42,25 +49,37 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-40 h-14 bg-surface/95 backdrop-blur-xl border-b border-outline-variant/20 flex items-center justify-between px-4">
-      <div className="w-60 shrink-0 hidden md:flex items-center">
+    <header 
+      className="fixed top-0 left-0 right-0 z-50 h-8 bg-surface-container flex items-center justify-between border-b border-outline-variant/20"
+      data-tauri-drag-region
+      style={{ 
+        paddingLeft: '8px',
+        paddingRight: '8px',
+      }}
+    >
+      {/* Botón de navegación */}
+      <div className="shrink-0 flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
         {onBack && (
           <button
             type="button"
             onClick={onBack}
             aria-label="Volver a bases de datos"
             title="Volver a bases de datos"
-            className="h-8 w-8 rounded-lg bg-surface-container-high/80 hover:bg-surface-bright text-on-surface-variant hover:text-on-surface border border-outline-variant/30 flex items-center justify-center transition-colors"
+            className="h-6 w-6 rounded-md bg-surface-container-high/80 hover:bg-surface-bright text-on-surface-variant hover:text-on-surface border border-outline-variant/30 flex items-center justify-center transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         )}
       </div>
 
-      <div className="flex-1 flex justify-center max-w-xl">
+      {/* Barra de búsqueda centrada */}
+      <div 
+        className="flex-1 flex justify-center max-w-xl px-2" 
+        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+      >
         <div className="relative w-full max-w-md" ref={containerRef}>
-          <div className="flex items-center gap-2 px-3 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[12px] border border-outline-variant/30 hover:border-outline-variant/60 focus-within:border-primary/70 transition-all cursor-text">
-            <Search className="w-[15px] h-[15px] text-outline shrink-0" strokeWidth={1.75} />
+          <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] border border-outline-variant/30 hover:border-outline-variant/60 focus-within:border-primary/70 transition-all cursor-text">
+            <Search className="w-3.5 h-3.5 text-outline shrink-0" strokeWidth={1.75} />
             <input
               id="header-search-input"
               type="text"
@@ -71,7 +90,7 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
               }}
               onFocus={() => setIsDropdownOpen(true)}
               placeholder="Buscar tablas, columnas o consultas..."
-              className="bg-transparent border-none outline-none text-on-surface text-[12px] placeholder:text-outline w-full focus:outline-none h-5"
+              className="bg-transparent border-none outline-none text-on-surface text-[11px] placeholder:text-outline w-full focus:outline-none h-4"
               autoComplete="off"
             />
             {isClearVisible && (
@@ -84,7 +103,7 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
                 }}
                 className="text-outline hover:text-white transition-colors shrink-0"
               >
-                <X className="w-[14px] h-[14px]" strokeWidth={2} />
+                <XIcon className="w-3.5 h-3.5" strokeWidth={2} />
               </button>
             )}
           </div>
@@ -116,7 +135,33 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
         </div>
       </div>
 
-      <div className="flex items-center gap-3 w-60 justify-end" />
+      {/* Botones de control de ventana */}
+      <div className="shrink-0 flex items-center" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+        <button
+          type="button"
+          onClick={handleMinimize}
+          aria-label="Minimizar"
+          className="h-8 w-12 flex items-center justify-center hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors"
+        >
+          <Minus className="w-4 h-4" strokeWidth={1.5} />
+        </button>
+        <button
+          type="button"
+          onClick={handleMaximize}
+          aria-label="Maximizar"
+          className="h-8 w-12 flex items-center justify-center hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors"
+        >
+          <Square className="w-3.5 h-3.5" strokeWidth={1.5} />
+        </button>
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Cerrar"
+          className="h-8 w-12 flex items-center justify-center hover:bg-error text-on-surface-variant hover:text-on-error transition-colors"
+        >
+          <XIcon className="w-4 h-4" strokeWidth={1.5} />
+        </button>
+      </div>
     </header>
   );
 }
