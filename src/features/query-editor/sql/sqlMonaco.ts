@@ -24,16 +24,15 @@ import 'monaco-editor/editor/contrib/wordOperations/browser/wordOperations';
 import 'monaco-editor/editor/contrib/wordPartOperations/browser/wordPartOperations';
 import 'monaco-editor/editor/browser/coreCommands';
 import {
+  SchemaCatalog,
   columnFlags,
   columnTypeLabel,
-  findColumnOwner,
-  findTable,
-  SCHEMA_TABLES,
   tableIdentifier,
   type CatalogColumn,
   type CatalogTable,
 } from './schemaCatalog';
 import { SQL_DIALECTS, type SqlDialect, type SqlDialectDefinition } from './dialects';
+import type { SchemaInfo } from '../../../types/database';
 
 const THEME_NAME = 'aliceql-dark';
 const COMPLETION_TRIGGER_CHARACTERS = ['.', ' ', '"', '['];
@@ -63,6 +62,15 @@ const ALIAS_STOP_WORDS = new Set([
 ]);
 
 let isConfigured = false;
+let globalCatalog: SchemaCatalog = new SchemaCatalog([]);
+
+function getCatalog(): SchemaCatalog {
+  return globalCatalog;
+}
+
+export function updateSchemaCatalog(schemas: SchemaInfo[]): void {
+  globalCatalog = new SchemaCatalog(schemas);
+}
 
 export interface SqlEditorHandle {
   getValue(): string;
@@ -273,6 +281,8 @@ function registerCompletionProvider(dialect: SqlDialectDefinition): void {
       const textBeforeCursor = lineContent.slice(0, position.column - 1);
       const typedWord = /([A-Za-z_][\w$#]*)$/.exec(textBeforeCursor)?.[1] ?? '';
       const linePrefix = textBeforeCursor.slice(0, textBeforeCursor.length - typedWord.length);
+      
+      const catalog = getCatalog();
       const range = new monaco.Range(
         position.lineNumber,
         position.column - typedWord.length,
@@ -296,11 +306,9 @@ function registerCompletionProvider(dialect: SqlDialectDefinition): void {
       if (qualifier) {
         const qualifierName = qualifier[1].replace(/\s+/g, '').toLowerCase();
         const table =
-          findTable(qualifierName) ??
+          catalog.findTable(qualifierName) ??
           aliases.find((entry) => entry.alias === qualifierName)?.table;
-        const schemaTables = SCHEMA_TABLES.filter(
-          (candidate) => candidate.schema.toLowerCase() === qualifierName
-        );
+        const schemaTables = catalog.getTablesInSchema(qualifierName);
 
         if (table) {
           table.columns.forEach((column) => add(columnItem(column, table, dialect, range)));
@@ -317,7 +325,7 @@ function registerCompletionProvider(dialect: SqlDialectDefinition): void {
             add(tableItem(candidate, dialect, range, candidate.schema))
           );
         } else {
-          SCHEMA_TABLES.forEach((candidate) => {
+          catalog.getAllTables().forEach((candidate) => {
             candidate.columns.forEach((column) => add(columnItem(column, candidate, dialect, range)));
           });
         }
@@ -329,20 +337,20 @@ function registerCompletionProvider(dialect: SqlDialectDefinition): void {
       const expectsTable = ['FROM', 'JOIN', 'UPDATE', 'INTO', 'TABLE'].includes(previousWord);
 
       if (expectsTable) {
-        SCHEMA_TABLES.forEach((table) => add(tableItem(table, dialect, range)));
+        catalog.getAllTables().forEach((table) => add(tableItem(table, dialect, range)));
         dialect.snippets.forEach((snippet) => add(snippetItem(snippet, range)));
       } else {
         const referencedTables = new Set(
           aliases.map((entry) => tableIdentifier(entry.table).toLowerCase())
         );
 
-        SCHEMA_TABLES.filter((table) =>
+        catalog.getAllTables().filter((table) =>
           referencedTables.has(tableIdentifier(table).toLowerCase())
         ).forEach((table) => {
           table.columns.forEach((column) => add(columnItem(column, table, dialect, range, '1')));
         });
 
-        SCHEMA_TABLES.forEach((table) => {
+        catalog.getAllTables().forEach((table) => {
           table.columns.forEach((column) => add(columnItem(column, table, dialect, range, '2')));
         });
 
@@ -405,19 +413,21 @@ function registerHoverProvider(dialect: SqlDialectDefinition): void {
         position.lineNumber,
         word.endColumn
       );
-      const table = findTable(word.word);
+      
+      const catalog = getCatalog();
+      const table = catalog.findTable(word.word);
 
       if (table) {
         return {
           range,
           contents: [
             { value: `\`${tableIdentifier(table)}\`` },
-            { value: `Tabla con ${table.columns.length} columnas.` },
+            { value: `${table.isView ? 'Vista' : 'Tabla'} con ${table.columns.length} columnas.` },
             {
               value: table.columns
                 .map(
                   (column) =>
-                    `- \`${column.name}\` · ${columnTypeLabel(column.kind, dialect.id)}${
+                    `- \`${column.name}\` · ${columnTypeLabel(column, dialect.id)}${
                       column.primaryKey ? ' · PK' : ''
                     }`
                 )
@@ -427,7 +437,7 @@ function registerHoverProvider(dialect: SqlDialectDefinition): void {
         };
       }
 
-      const owner = findColumnOwner(word.word);
+      const owner = catalog.findColumnOwner(word.word);
 
       if (!owner) {
         return null;
@@ -440,7 +450,7 @@ function registerHoverProvider(dialect: SqlDialectDefinition): void {
         contents: [
           {
             value: `\`${tableIdentifier(owner.table)}.${owner.column.name}\` · ${columnTypeLabel(
-              owner.column.kind,
+              owner.column,
               dialect.id
             )}`,
           },
@@ -459,15 +469,16 @@ function tableItem(
 ): monaco.languages.CompletionItem {
   const identifier = tableIdentifier(table);
   const insertText = insertSchema ? table.name : identifier;
+  const tableType = table.isView ? 'Vista' : 'Tabla';
 
   return {
     label: insertSchema ? table.name : identifier,
     kind: monaco.languages.CompletionItemKind.Struct,
     insertText,
-    detail: `Tabla · ${table.columns.length} columnas`,
+    detail: `${tableType} · ${table.columns.length} columnas`,
     documentation: {
-      value: `**${identifier}**\n\n${table.columns
-        .map((column) => `\`${column.name}\` · ${columnTypeLabel(column.kind, dialect.id)}`)
+      value: `**${identifier}** (${tableType})\n\n${table.columns
+        .map((column) => `\`${column.name}\` · ${columnTypeLabel(column, dialect.id)}`)
         .join('\n\n')}`,
     },
     range,
@@ -488,7 +499,7 @@ function columnItem(
     label: column.name,
     kind: monaco.languages.CompletionItemKind.Field,
     insertText: column.name,
-    detail: `${columnTypeLabel(column.kind, dialect.id)} · ${table.name}`,
+    detail: `${columnTypeLabel(column, dialect.id)} · ${table.name}`,
     documentation: flags.length > 0 ? flags.join(' · ') : `${tableIdentifier(table)} · ${column.name}`,
     range,
     sortText: `${priority}_${column.name.toLowerCase()}`,
@@ -512,6 +523,7 @@ function snippetItem(
 }
 
 function collectAliases(text: string): AliasEntry[] {
+  const catalog = getCatalog();
   const entries: AliasEntry[] = [];
   const seen = new Set<string>();
   const pattern =
@@ -519,7 +531,7 @@ function collectAliases(text: string): AliasEntry[] {
   let match: RegExpExecArray | null;
 
   while ((match = pattern.exec(text)) !== null) {
-    const table = findTable(match[1]);
+    const table = catalog.findTable(match[1]);
 
     if (!table) {
       continue;
@@ -533,7 +545,7 @@ function collectAliases(text: string): AliasEntry[] {
 
     const candidate = match[2]?.toLowerCase();
 
-    if (candidate && !ALIAS_STOP_WORDS.has(candidate) && !findTable(candidate)) {
+    if (candidate && !ALIAS_STOP_WORDS.has(candidate) && !catalog.findTable(candidate)) {
       entries.push({ alias: candidate, table });
     }
   }
@@ -541,7 +553,7 @@ function collectAliases(text: string): AliasEntry[] {
   entries.push(
     ...[...seen].map((key) => ({
       alias: key,
-      table: findTable(key)!,
+      table: catalog.findTable(key)!,
     }))
   );
 

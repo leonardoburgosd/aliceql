@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, Database, Loader2, Plus } from 'lucide-react';
+import { AlertCircle, Database, Plus } from 'lucide-react';
 import brandIcon from '../../../assets/icon.svg';
 import { useAppStore } from '../../../stores/useAppStore';
 import { windowService } from '../../../services/platform/windowService';

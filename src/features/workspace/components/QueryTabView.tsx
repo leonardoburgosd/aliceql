@@ -42,8 +42,8 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
-      <div className="flex-1 flex flex-col min-h-0">
+    <div className="flex-1 flex flex-col min-h-0 gap-3">
+      <div className="flex-1 min-h-0 overflow-hidden">
         <QueryConsole
           value={query}
           engine={databaseEngine}
@@ -54,7 +54,9 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
         />
       </div>
 
-      <QueryResultPanel feedback={feedback} className="mt-3 shrink-0" />
+      <div className="shrink-0">
+        <QueryResultPanel feedback={feedback} />
+      </div>
     </div>
   );
 }

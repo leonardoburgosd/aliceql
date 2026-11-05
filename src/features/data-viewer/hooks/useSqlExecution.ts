@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { databaseService } from '../../../services/platform/databaseService';
 import { useConnectionStore } from '../../connection/stores/useConnectionStore';
-import type { QueryResult, QueryResultWithMeta } from '../../../types/database';
+import type { QueryResultWithMeta } from '../../../types/database';
 
 export type ExecutionStatus = 'idle' | 'running' | 'success' | 'error';
 

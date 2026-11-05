@@ -3,8 +3,6 @@
  * Intenta detectar el nombre de la tabla en consultas SELECT, INSERT, UPDATE, DELETE.
  */
 export function extractTableName(sql: string): string | null {
-  const normalized = sql.trim().replace(/\s+/g, ' ').toUpperCase();
-
   // Patrones para diferentes tipos de consultas
   const patterns = [
     // SELECT ... FROM table_name

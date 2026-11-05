@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Play } from 'lucide-react';
 import type { SqlEditorHandle } from '../sql/sqlMonaco';
 import { resolveSqlDialect } from '../sql/dialects';
+import { useSchemaStore } from '../../schema-explorer/stores/useSchemaStore';
+import { updateSchemaCatalog } from '../sql/sqlMonaco';
 
 interface QueryConsoleProps {
   value: string;
@@ -21,12 +23,18 @@ export function QueryConsole({
   onExecute,
 }: QueryConsoleProps) {
   const dialect = resolveSqlDialect(engine);
+  const schemas = useSchemaStore((state) => state.schemas);
   const containerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<SqlEditorHandle | null>(null);
   const valueRef = useRef(value);
   const onChangeRef = useRef(onChange);
   const onExecuteRef = useRef(onExecute);
   const [isReady, setIsReady] = useState(false);
+
+  // Actualizar el catálogo de esquemas cuando cambie
+  useEffect(() => {
+    updateSchemaCatalog(schemas);
+  }, [schemas]);
 
   useEffect(() => {
     valueRef.current = value;
@@ -118,4 +126,5 @@ export function QueryConsole({
     </div>
   );
 }
+
 

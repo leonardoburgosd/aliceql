@@ -58,3 +58,68 @@ npm run build
 # Compilar la aplicación de escritorio final (Windows .exe / .msi)
 npm run tauri build
 ```
+
+
+---
+
+## 📦 Generar Instalador de Producción
+
+### Requisitos para Compilar
+
+Para generar el instalador de escritorio necesitas:
+
+1. **Node.js** 18+ y npm ✅
+2. **Rust** y Cargo → Instalar desde [rustup.rs](https://rustup.rs/)
+3. **Visual Studio Build Tools** → Incluir "Desktop development with C++" y Windows SDK
+
+### Verificar tu Entorno
+
+Ejecuta este comando para verificar que tienes todo lo necesario:
+
+```bash
+npm run check-env
+```
+
+Este script verificará automáticamente:
+- ✓ Node.js y npm
+- ✓ Rust y Cargo
+- ✓ Visual Studio Build Tools y MSVC
+- ✓ Windows SDK y `msvcrt.lib`
+- ✓ WebView2
+- ✓ Dependencias del proyecto
+
+### Generar el Instalador
+
+Una vez que tu entorno esté configurado correctamente:
+
+```bash
+npm run tauri build
+```
+
+Los instaladores se generarán en `src-tauri/target/release/bundle/`:
+- **MSI** (`AliceQL_0.1.0_x64_en-US.msi`): Instalador tradicional de Windows
+- **NSIS** (`AliceQL_0.1.0_x64-setup.exe`): Instalador moderno con desinstalador
+- **Portable** (`aliceql.exe`): Ejecutable standalone sin instalación
+
+### ⚠️ Solución de Problemas
+
+Si encuentras errores de compilación como:
+- `error: linking with 'link.exe' failed`
+- `no se puede abrir el archivo 'msvcrt.lib'`
+- `error: could not compile 'serde'`
+
+Consulta la guía detallada en **[docs/build-instructions.md](docs/build-instructions.md)** donde encontrarás:
+- Instrucciones paso a paso para configurar Visual Studio Build Tools
+- Cómo instalar correctamente el Windows SDK
+- Soluciones a problemas comunes de compilación
+- Verificación de componentes instalados
+
+---
+
+## 📚 Documentación Adicional
+
+- [Instrucciones de Build](docs/build-instructions.md) - Guía detallada para generar instaladores
+- [Arquitectura](docs/architecture.md) - Estructura del proyecto
+- [Guía de Componentes](docs/component-guidelines.md) - Convenciones de desarrollo
+- [Sistema de Diseño](docs/design-system.md) - Tokens y estilos
+- [Troubleshooting](docs/troubleshooting.md) - Solución de problemas comunes
