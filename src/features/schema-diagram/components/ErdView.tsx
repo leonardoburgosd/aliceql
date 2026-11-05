@@ -435,6 +435,47 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
     }
   };
 
+  // Manejador de zoom con Ctrl + rueda del mouse
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      // Solo hacer zoom si se presiona Ctrl
+      if (!e.ctrlKey) return;
+
+      e.preventDefault();
+
+      // Calcular el nuevo nivel de zoom
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      const newZoom = Math.min(Math.max(0.3, zoom + delta), 2); // límites: 0.3 a 2
+
+      // Obtener la posición del mouse relativa al canvas
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      // Calcular la posición del contenido antes del zoom
+      const contentX = (canvas.scrollLeft + mouseX) / zoom;
+      const contentY = (canvas.scrollTop + mouseY) / zoom;
+
+      // Aplicar el nuevo zoom
+      setZoom(newZoom);
+
+      // Ajustar el scroll para mantener el punto bajo el mouse
+      requestAnimationFrame(() => {
+        canvas.scrollLeft = contentX * newZoom - mouseX;
+        canvas.scrollTop = contentY * newZoom - mouseY;
+      });
+    };
+
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+
+    return () => {
+      canvas.removeEventListener('wheel', handleWheel);
+    };
+  }, [zoom]);
+
   const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) {
       return;
@@ -499,10 +540,10 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
   const primaryKeys = focusedTable?.columns.filter((column) => column.is_primary_key) ?? [];
   const nullableColumns = focusedTable?.columns.filter((column) => column.is_nullable) ?? [];
   const missingTables = tableNames.filter((name) => !tableIndex.has(name));
-  const canvasContentWidth =
-    worldBounds.maxX - worldBounds.minX + CANVAS_PADDING * 2;
-  const canvasContentHeight =
-    worldBounds.maxY - worldBounds.minY + CANVAS_PADDING * 2;
+  const baseWidth = worldBounds.maxX - worldBounds.minX + CANVAS_PADDING * 2;
+  const baseHeight = worldBounds.maxY - worldBounds.minY + CANVAS_PADDING * 2;
+  const canvasContentWidth = baseWidth * zoom;
+  const canvasContentHeight = baseHeight * zoom;
 
   return (
     <div className="flex-1 flex flex-col min-h-0" id="view-tab-erd">
@@ -543,6 +584,16 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
               onClick={resetPositions}
             >
               <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
+            </button>
+            <div className="w-px h-4 bg-outline-variant/30 mx-1" />
+            <button
+              type="button"
+              className="px-2 py-1 text-on-surface hover:bg-surface-bright rounded text-[11px] font-mono transition-colors min-w-[48px] text-center"
+              title="Resetear zoom (100%)"
+              aria-label="Resetear zoom"
+              onClick={() => setZoom(1)}
+            >
+              {Math.round(zoom * 100)}%
             </button>
             <div className="w-px h-4 bg-outline-variant/30 mx-1" />
             <button
@@ -593,16 +644,18 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
           <div
             className="relative min-w-full min-h-full"
             style={{
-              width: `max(100%, ${canvasContentWidth}px)`,
-              height: `max(100%, ${canvasContentHeight}px)`,
+              width: `max(100%, ${baseWidth}px)`,
+              height: `max(100%, ${baseHeight}px)`,
+              transform: `scale(${zoom})`,
+              transformOrigin: '0 0',
             }}
           >
             {/* SVG para dibujar las relaciones */}
             <svg
               className="absolute inset-0 pointer-events-none z-10"
               style={{
-                width: canvasContentWidth,
-                height: canvasContentHeight,
+                width: baseWidth,
+                height: baseHeight,
               }}
             >
               <defs>
