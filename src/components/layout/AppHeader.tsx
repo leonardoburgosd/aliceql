@@ -14,12 +14,44 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isClearVisible, setIsClearVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
 
   const appWindow = getCurrentWindow();
 
-  const handleMinimize = () => appWindow.minimize();
-  const handleMaximize = () => appWindow.toggleMaximize();
-  const handleClose = () => appWindow.close();
+  const handleMinimize = async () => {
+    try {
+      await appWindow.minimize();
+    } catch (error) {
+      console.error('Error al minimizar:', error);
+    }
+  };
+
+  const handleMaximize = async () => {
+    try {
+      await appWindow.toggleMaximize();
+    } catch (error) {
+      console.error('Error al maximizar:', error);
+    }
+  };
+
+  const handleClose = async () => {
+    try {
+      await appWindow.close();
+    } catch (error) {
+      console.error('Error al cerrar:', error);
+    }
+  };
+
+  // Doble clic en la titlebar para maximizar/restaurar
+  const handleHeaderDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
+    // Solo si el doble clic es en el área draggable (no en botones o inputs)
+    const target = event.target as HTMLElement;
+    const isInteractiveElement = target.closest('button, input, a, [role="button"]');
+    
+    if (!isInteractiveElement) {
+      void handleMaximize();
+    }
+  };
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -50,8 +82,10 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
 
   return (
     <header 
+      ref={headerRef}
       className="fixed top-0 left-0 right-0 z-50 h-8 bg-surface-container flex items-center justify-between border-b border-outline-variant/20"
       data-tauri-drag-region
+      onDoubleClick={handleHeaderDoubleClick}
       style={{ 
         paddingLeft: '8px',
         paddingRight: '8px',
