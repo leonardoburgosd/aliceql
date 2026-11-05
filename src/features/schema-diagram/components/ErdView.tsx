@@ -641,15 +641,23 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
             </div>
           )}
 
+          {/* Wrapper para el contenido con zoom */}
           <div
-            className="relative min-w-full min-h-full"
             style={{
-              width: `max(100%, ${baseWidth}px)`,
-              height: `max(100%, ${baseHeight}px)`,
-              transform: `scale(${zoom})`,
-              transformOrigin: '0 0',
+              width: canvasContentWidth,
+              height: canvasContentHeight,
+              position: 'relative',
             }}
           >
+            <div
+              className="relative"
+              style={{
+                width: baseWidth,
+                height: baseHeight,
+                transform: `scale(${zoom})`,
+                transformOrigin: '0 0',
+              }}
+            >
             {/* SVG para dibujar las relaciones */}
             <svg
               className="absolute inset-0 pointer-events-none z-10"
@@ -846,6 +854,7 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                 </div>
               );
             })}
+            </div>
           </div>
         </div>
 
