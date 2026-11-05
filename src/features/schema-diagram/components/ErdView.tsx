@@ -239,6 +239,7 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
   const [draggingName, setDraggingName] = useState<string | null>(null);
   const [focusedName, setFocusedName] = useState<string | null>(null);
   const [isInspectorCollapsed, setIsInspectorCollapsed] = useState(true);
+  const [zoom, setZoom] = useState(1); // Estado de zoom
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef<DragState | null>(null);
   const panStateRef = useRef<PanState | null>(null);
@@ -732,26 +733,57 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                     {visibleColumns.length === 0 && (
                       <div className="px-3 py-1.5 text-outline text-[10px]">Sin columnas</div>
                     )}
-                    {visibleColumns.map((column) => (
-                      <div
-                        key={column.name}
-                        className={cn(
-                          'flex items-center justify-between gap-2 px-3',
-                          column.is_primary_key ? 'text-tertiary' : 'text-on-surface'
-                        )}
-                        style={{ height: ROW_HEIGHT }}
-                      >
-                        <span className="truncate">{column.name}</span>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {column.is_primary_key && (
-                            <span className="text-[9px] px-1 rounded bg-tertiary/20 text-tertiary">
-                              PK
-                            </span>
-                          )}
-                          <span className="text-[9px] text-outline">{column.data_type}</span>
-                        </div>
-                      </div>
-                    ))}
+                    {(() => {
+                      // Obtener los nombres de columnas que son FK
+                      const fkColumnNames = new Set(
+                        table.foreign_keys.map(fk => fk.column_name.toLowerCase())
+                      );
+                      
+                      // Separar columnas: PK primero, luego FK, luego el resto
+                      const pkColumns = visibleColumns.filter(col => col.is_primary_key);
+                      const fkColumns = visibleColumns.filter(
+                        col => !col.is_primary_key && fkColumnNames.has(col.name.toLowerCase())
+                      );
+                      const regularColumns = visibleColumns.filter(
+                        col => !col.is_primary_key && !fkColumnNames.has(col.name.toLowerCase())
+                      );
+                      
+                      const orderedColumns = [...pkColumns, ...fkColumns, ...regularColumns];
+                      
+                      return orderedColumns.map((column) => {
+                        const isForeignKey = fkColumnNames.has(column.name.toLowerCase());
+                        
+                        return (
+                          <div
+                            key={column.name}
+                            className={cn(
+                              'flex items-center justify-between gap-2 px-3',
+                              column.is_primary_key
+                                ? 'text-tertiary'
+                                : isForeignKey
+                                  ? 'text-secondary'
+                                  : 'text-on-surface'
+                            )}
+                            style={{ height: ROW_HEIGHT }}
+                          >
+                            <span className="truncate">{column.name}</span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {column.is_primary_key && (
+                                <span className="text-[9px] px-1 rounded bg-tertiary/20 text-tertiary">
+                                  PK
+                                </span>
+                              )}
+                              {isForeignKey && !column.is_primary_key && (
+                                <span className="text-[9px] px-1 rounded bg-secondary/20 text-secondary">
+                                  FK
+                                </span>
+                              )}
+                              <span className="text-[9px] text-outline">{column.data_type}</span>
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
                     {hiddenColumns > 0 && (
                       <div className="px-3 py-1 text-[10px] text-outline">
                         +{hiddenColumns} columna{hiddenColumns === 1 ? '' : 's'} más
