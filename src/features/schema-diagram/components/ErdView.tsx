@@ -9,7 +9,7 @@ import {
 import { Columns, Key, LayoutGrid, Link2, Network, PanelRight, RotateCcw, Table } from 'lucide-react';
 import { cn } from '../../../utils/cn';
 import { useSchemaStore } from '../../schema-explorer/stores/useSchemaStore';
-import type { ColumnInfo, TableInfo } from '../../../types/database';
+import type { TableInfo } from '../../../types/database';
 
 interface ErdViewProps {
   tableNames: string[];
@@ -170,24 +170,6 @@ function calculateHierarchicalLayout(
   });
   
   return positions;
-}
-
-type FieldKind = 'primary' | 'foreign' | 'column';
-
-/**
- * El backend no expone claves foráneas, así que se infiere por la convención de
- * nombres (`*_id`) usada también en el explorador del esquema.
- */
-function fieldKind(column: ColumnInfo): FieldKind {
-  if (column.is_primary_key) {
-    return 'primary';
-  }
-
-  if (column.name.toLowerCase().endsWith('_id')) {
-    return 'foreign';
-  }
-
-  return 'column';
 }
 
 function nodeHeight(table: TableInfo | undefined): number {
@@ -906,44 +888,63 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                   className="flex-1 min-h-0 overflow-y-auto pr-1 flex flex-col gap-0.5"
                   id="erd-inspector-fields"
                 >
-                  {focusedTable.columns.map((column) => {
-                    const kind = fieldKind(column);
-                    const Icon = kind === 'primary' ? Key : kind === 'foreign' ? Link2 : Columns;
-                    const iconColor =
-                      kind === 'primary'
-                        ? 'text-tertiary'
-                        : kind === 'foreign'
-                          ? 'text-secondary'
-                          : 'text-outline';
-                    const nameColor =
-                      kind === 'primary'
-                        ? 'text-tertiary'
-                        : kind === 'foreign'
-                          ? 'text-secondary'
-                          : 'text-on-surface';
-                    const label =
-                      kind === 'primary'
-                        ? 'Clave primaria'
-                        : kind === 'foreign'
-                          ? 'Clave foránea'
-                          : 'Campo';
-
-                    return (
-                      <div
-                        key={column.name}
-                        className="flex items-center gap-1.5 py-0.5 rounded hover:bg-surface-container/50 px-1"
-                        data-field={column.name}
-                        data-field-kind={kind}
-                        title={`${label} · ${column.data_type}${column.is_nullable ? ' · nullable' : ''}`}
-                      >
-                        <Icon className={cn('w-3 h-3 shrink-0', iconColor)} strokeWidth={2} />
-                        <span className={cn('text-[11.5px] truncate', nameColor)}>{column.name}</span>
-                        <span className="ml-auto text-[9.5px] text-outline shrink-0">
-                          {column.data_type}
-                        </span>
-                      </div>
+                  {(() => {
+                    // Obtener los nombres de columnas que son FK
+                    const fkColumnNames = new Set(
+                      focusedTable.foreign_keys.map(fk => fk.column_name.toLowerCase())
                     );
-                  })}
+                    
+                    // Separar columnas: PK primero, luego FK, luego el resto
+                    const pkColumns = focusedTable.columns.filter(col => col.is_primary_key);
+                    const fkColumns = focusedTable.columns.filter(
+                      col => !col.is_primary_key && fkColumnNames.has(col.name.toLowerCase())
+                    );
+                    const regularColumns = focusedTable.columns.filter(
+                      col => !col.is_primary_key && !fkColumnNames.has(col.name.toLowerCase())
+                    );
+                    
+                    const orderedColumns = [...pkColumns, ...fkColumns, ...regularColumns];
+                    
+                    return orderedColumns.map((column) => {
+                      const isForeignKey = fkColumnNames.has(column.name.toLowerCase());
+                      const kind = column.is_primary_key ? 'primary' : isForeignKey ? 'foreign' : 'column';
+                      const Icon = kind === 'primary' ? Key : kind === 'foreign' ? Link2 : Columns;
+                      const iconColor =
+                        kind === 'primary'
+                          ? 'text-tertiary'
+                          : kind === 'foreign'
+                            ? 'text-secondary'
+                            : 'text-outline';
+                      const nameColor =
+                        kind === 'primary'
+                          ? 'text-tertiary'
+                          : kind === 'foreign'
+                            ? 'text-secondary'
+                            : 'text-on-surface';
+                      const label =
+                        kind === 'primary'
+                          ? 'Clave primaria'
+                          : kind === 'foreign'
+                            ? 'Clave foránea'
+                            : 'Campo';
+
+                      return (
+                        <div
+                          key={column.name}
+                          className="flex items-center gap-1.5 py-0.5 rounded hover:bg-surface-container/50 px-1"
+                          data-field={column.name}
+                          data-field-kind={kind}
+                          title={`${label} · ${column.data_type}${column.is_nullable ? ' · nullable' : ''}`}
+                        >
+                          <Icon className={cn('w-3 h-3 shrink-0', iconColor)} strokeWidth={2} />
+                          <span className={cn('text-[11.5px] truncate', nameColor)}>{column.name}</span>
+                          <span className="ml-auto text-[9.5px] text-outline shrink-0">
+                            {column.data_type}
+                          </span>
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               </div>
             </div>
