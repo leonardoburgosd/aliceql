@@ -60,6 +60,118 @@ function defaultPosition(index: number): NodePosition {
   };
 }
 
+/**
+ * Calcula un layout jerárquico automático basado en las relaciones entre tablas.
+ * Las tablas sin dependencias (tablas padre) se colocan a la izquierda,
+ * y las tablas dependientes se colocan a la derecha en capas sucesivas.
+ */
+function calculateHierarchicalLayout(
+  tableNames: string[],
+  relationships: Relationship[]
+): Record<string, NodePosition> {
+  // 1. Construir grafo de dependencias
+  const incomingEdges = new Map<string, string[]>(); // tabla -> tablas que apuntan a ella
+  const outgoingEdges = new Map<string, string[]>(); // tabla -> tablas a las que apunta
+  
+  tableNames.forEach(name => {
+    incomingEdges.set(name, []);
+    outgoingEdges.set(name, []);
+  });
+  
+  relationships.forEach(rel => {
+    outgoingEdges.get(rel.from)?.push(rel.to);
+    incomingEdges.get(rel.to)?.push(rel.from);
+  });
+  
+  // 2. Asignar tablas a capas (nivel de profundidad)
+  const layers: string[][] = [];
+  const assigned = new Set<string>();
+  const tableLayer = new Map<string, number>();
+  
+  // Encontrar tablas raíz (sin foreign keys - no apuntan a nadie o solo se apuntan a sí mismas)
+  const rootTables = tableNames.filter(name => {
+    const outgoing = outgoingEdges.get(name) || [];
+    return outgoing.length === 0 || outgoing.every(target => target === name);
+  });
+  
+  if (rootTables.length === 0) {
+    // Si no hay raíces claras, tomar las tablas con menos dependencias
+    const sorted = [...tableNames].sort((a, b) => {
+      const aOut = (outgoingEdges.get(a) || []).length;
+      const bOut = (outgoingEdges.get(b) || []).length;
+      return aOut - bOut;
+    });
+    rootTables.push(sorted[0]);
+  }
+  
+  // BFS para asignar capas
+  let currentLayer = [...rootTables];
+  let layerIndex = 0;
+  
+  while (currentLayer.length > 0 && layerIndex < 10) { // límite de 10 capas para evitar loops
+    layers[layerIndex] = [];
+    
+    currentLayer.forEach(tableName => {
+      if (!assigned.has(tableName)) {
+        layers[layerIndex].push(tableName);
+        assigned.add(tableName);
+        tableLayer.set(tableName, layerIndex);
+      }
+    });
+    
+    // Siguiente capa: tablas que dependen de las actuales
+    const nextLayer = new Set<string>();
+    currentLayer.forEach(tableName => {
+      const incoming = incomingEdges.get(tableName) || [];
+      incoming.forEach(depTable => {
+        if (!assigned.has(depTable)) {
+          nextLayer.add(depTable);
+        }
+      });
+    });
+    
+    currentLayer = Array.from(nextLayer);
+    layerIndex++;
+  }
+  
+  // Agregar tablas no asignadas (desconectadas) a la última capa
+  const unassigned = tableNames.filter(name => !assigned.has(name));
+  if (unassigned.length > 0) {
+    if (layers.length === 0) layers.push([]);
+    layers[layers.length === 0 ? 0 : layers.length - 1].push(...unassigned);
+    unassigned.forEach(name => tableLayer.set(name, layers.length - 1));
+  }
+  
+  // 3. Calcular posiciones
+  const positions: Record<string, NodePosition> = {};
+  const layerGapX = 380; // espacio horizontal entre capas
+  const nodeGapY = 280; // espacio vertical entre nodos
+  
+  layers.forEach((layer, layerIdx) => {
+    const x = 40 + layerIdx * layerGapX;
+    
+    // Intentar centrar verticalmente la capa
+    let startY = 40;
+    
+    if (layerIdx > 0 && layers[layerIdx - 1]) {
+      // Alinear con la capa anterior aproximadamente
+      const prevLayerMiddle = (layers[layerIdx - 1].length - 1) * nodeGapY / 2;
+      const currentLayerMiddle = (layer.length - 1) * nodeGapY / 2;
+      startY = 40 + prevLayerMiddle - currentLayerMiddle;
+      startY = Math.max(40, startY); // no menos de 40
+    }
+    
+    layer.forEach((tableName, idx) => {
+      positions[tableName] = {
+        x,
+        y: startY + idx * nodeGapY,
+      };
+    });
+  });
+  
+  return positions;
+}
+
 type FieldKind = 'primary' | 'foreign' | 'column';
 
 /**
@@ -151,12 +263,29 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
   useEffect(() => {
     dragStateRef.current = null;
     setDraggingName(null);
-    setPositions({});
     setFocusedName(null);
-  }, [selectionKey]);
+    
+    // Calcular layout automático cuando cambien las tablas o relaciones
+    if (tableNames.length > 0 && relationships.length > 0) {
+      const autoLayout = calculateHierarchicalLayout(tableNames, relationships);
+      setPositions(autoLayout);
+    } else {
+      setPositions({});
+    }
+  }, [selectionKey, relationships, tableNames]);
 
-  const getPosition = (name: string, index: number): NodePosition =>
-    positions[name] ?? defaultPosition(index);
+  const getPosition = (name: string, index: number): NodePosition => {
+    // Si ya hay una posición manual (después de arrastrar), usarla
+    if (positions[name]) {
+      return positions[name];
+    }
+    // Si hay layout automático para otras tablas, usar default simple
+    if (Object.keys(positions).length > 0) {
+      return defaultPosition(index);
+    }
+    // Fallback al default
+    return defaultPosition(index);
+  };
 
   const getBounds = (name: string, index: number, table: TableInfo | undefined) => {
     const position = getPosition(name, index);
@@ -288,7 +417,15 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
     dragStateRef.current = null;
     panStateRef.current = null;
     setDraggingName(null);
-    setPositions({});
+    
+    // Recalcular layout automático
+    if (tableNames.length > 0 && relationships.length > 0) {
+      const autoLayout = calculateHierarchicalLayout(tableNames, relationships);
+      setPositions(autoLayout);
+    } else {
+      setPositions({});
+    }
+    
     originRef.current = { x: 0, y: 0 };
 
     if (canvasRef.current) {
