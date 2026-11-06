@@ -33,6 +33,7 @@ import {
 } from './schemaCatalog';
 import { SQL_DIALECTS, type SqlDialect, type SqlDialectDefinition } from './dialects';
 import type { SchemaInfo } from '../../../types/database';
+import type { EditorStatus } from '../../../stores/useEditorStore';
 
 const THEME_NAME = 'aliceql-dark';
 const COMPLETION_TRIGGER_CHARACTERS = ['.', ' ', '"', '['];
@@ -78,6 +79,7 @@ export interface SqlEditorHandle {
   setValue(value: string): void;
   layout(): void;
   focus(): void;
+  getStatus(): EditorStatus;
   dispose(): void;
 }
 
@@ -86,6 +88,7 @@ export interface SqlEditorOptions {
   readonly dialect: SqlDialect;
   readonly onChange: (value: string) => void;
   readonly onExecute: () => void;
+  readonly onStatusChange?: (status: EditorStatus) => void;
 }
 
 function configureMonaco(): void {
@@ -606,6 +609,32 @@ export function createSqlEditor(container: HTMLElement, options: SqlEditorOption
     options.onChange(model.getValue());
   });
 
+  let disposed = false;
+
+  // Información del editor para la barra de estado (Ln/col, indentación, EOL).
+  const buildStatus = (): EditorStatus => {
+    const position = editor.getPosition();
+
+    return {
+      line: position?.lineNumber ?? 1,
+      column: position?.column ?? 1,
+      tabSize: model.getOptions().tabSize,
+      insertSpaces: model.getOptions().insertSpaces,
+      eol: model.getEOL() === '\r\n' ? 'CRLF' : 'LF',
+    };
+  };
+
+  const reportStatus = () => {
+    if (disposed) {
+      return;
+    }
+
+    options.onStatusChange?.(buildStatus());
+  };
+
+  const cursorSubscription = editor.onDidChangeCursorPosition(reportStatus);
+  const modelOptionsSubscription = model.onDidChangeOptions(reportStatus);
+
   const executeAction = editor.addAction({
     id: 'aliceql.execute-query',
     label: 'Ejecutar consulta',
@@ -631,15 +660,26 @@ export function createSqlEditor(container: HTMLElement, options: SqlEditorOption
     },
     layout: () => editor.layout(),
     focus: () => editor.focus(),
+    getStatus: () => buildStatus(),
     dispose: () => {
+      disposed = true;
       executeAction.dispose();
       changeSubscription.dispose();
+      cursorSubscription.dispose();
+      modelOptionsSubscription.dispose();
       editor.dispose();
       model.dispose();
     },
   };
 
-  requestAnimationFrame(() => editor.layout());
+  requestAnimationFrame(() => {
+    if (disposed) {
+      return;
+    }
+
+    editor.layout();
+    reportStatus();
+  });
 
   return handle;
 }

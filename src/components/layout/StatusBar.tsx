@@ -1,3 +1,6 @@
+import { useEditorStore } from '../../stores/useEditorStore';
+import { useWorkspaceStore } from '../../features/workspace/stores/useWorkspaceStore';
+
 interface StatusBarProps {
   tableName?: string;
   rowCount?: string;
@@ -20,6 +23,18 @@ export function StatusBar({
   showEditorInfo = false,
 }: StatusBarProps) {
   const showQueryInfo = queryStatus !== 'idle' && statementCount > 0;
+  const activeTabId = useWorkspaceStore((state) => state.activeTabId);
+  const editorStatus = useEditorStore((state) =>
+    activeTabId ? state.statusByTab[activeTabId] : undefined
+  );
+
+  const cursorLabel = `Ln ${editorStatus?.line ?? 1}, col ${editorStatus?.column ?? 1}`;
+  const indentationLabel = editorStatus
+    ? editorStatus.insertSpaces
+      ? `Spaces: ${editorStatus.tabSize}`
+      : `Tab Size: ${editorStatus.tabSize}`
+    : 'Spaces: 4';
+  const eolLabel = editorStatus?.eol ?? 'LF';
   
   return (
     <footer
@@ -82,14 +97,14 @@ export function StatusBar({
         {showEditorInfo && (
           <>
             <span className="cursor-pointer hover:text-white transition-colors" id="status-cursor-pos">
-              Ln 1, col 28
+              {cursorLabel}
             </span>
             <button
               type="button"
               className="hover:text-white px-1.5 py-0.5 rounded transition-colors text-on-surface-variant"
               id="status-indent-btn"
             >
-              Spaces: 4
+              {indentationLabel}
             </button>
             <button
               type="button"
@@ -103,7 +118,7 @@ export function StatusBar({
               className="hover:text-white px-1.5 py-0.5 rounded transition-colors text-on-surface-variant"
               id="status-eol-btn"
             >
-              LF
+              {eolLabel}
             </button>
             <span className="font-medium text-tertiary" id="status-language-label">
               SQL

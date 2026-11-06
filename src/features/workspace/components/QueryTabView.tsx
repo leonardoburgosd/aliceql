@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAppStore } from '../../../stores/useAppStore';
+import { useEditorStore } from '../../../stores/useEditorStore';
 import { QueryConsole } from '../../query-editor';
 import { QueryResultPanel, useSqlExecution } from '../../data-viewer';
 import { useWorkspaceStore, type WorkspaceTab } from '../stores/useWorkspaceStore';
@@ -13,10 +14,15 @@ interface QueryTabViewProps {
 export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
   const updateTabQuery = useWorkspaceStore((state) => state.updateTabQuery);
   const setQueryExecutionStatus = useWorkspaceStore((state) => state.setQueryExecutionStatus);
+  const setEditorStatus = useEditorStore((state) => state.setStatus);
+  const clearEditorStatus = useEditorStore((state) => state.clearStatus);
   const databaseEngine = useAppStore((state) => state.databaseEngine);
   const { feedback, isRunning, run } = useSqlExecution();
 
   const query = tab.query ?? '';
+
+  // Limpiar la información del editor cuando se cierra la pestaña.
+  useEffect(() => () => clearEditorStatus(tab.id), [tab.id, clearEditorStatus]);
 
   // Actualizar el estado de ejecución cuando cambie el feedback
   useEffect(() => {
@@ -53,6 +59,7 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
           isRunning={isRunning}
           onChange={(nextQuery) => updateTabQuery(tab.id, nextQuery)}
           onExecute={handleExecute}
+          onStatusChange={(status) => setEditorStatus(tab.id, status)}
         />
       </div>
 

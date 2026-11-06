@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Play } from 'lucide-react';
 import type { SqlEditorHandle } from '../sql/sqlMonaco';
+import type { EditorStatus } from '../../../stores/useEditorStore';
 import { resolveSqlDialect } from '../sql/dialects';
 import { useSchemaStore } from '../../schema-explorer/stores/useSchemaStore';
 import { updateSchemaCatalog } from '../sql/sqlMonaco';
@@ -12,6 +13,7 @@ interface QueryConsoleProps {
   isRunning?: boolean;
   onChange: (value: string) => void;
   onExecute?: (getSelectedText: () => string) => void;
+  onStatusChange?: (status: EditorStatus) => void;
 }
 
 export function QueryConsole({
@@ -21,6 +23,7 @@ export function QueryConsole({
   isRunning = false,
   onChange,
   onExecute,
+  onStatusChange,
 }: QueryConsoleProps) {
   const dialect = resolveSqlDialect(engine);
   const schemas = useSchemaStore((state) => state.schemas);
@@ -29,6 +32,7 @@ export function QueryConsole({
   const valueRef = useRef(value);
   const onChangeRef = useRef(onChange);
   const onExecuteRef = useRef(onExecute);
+  const onStatusChangeRef = useRef(onStatusChange);
   const [isReady, setIsReady] = useState(false);
 
   // Actualizar el catálogo de esquemas cuando cambie
@@ -40,6 +44,7 @@ export function QueryConsole({
     valueRef.current = value;
     onChangeRef.current = onChange;
     onExecuteRef.current = onExecute;
+    onStatusChangeRef.current = onStatusChange;
   });
 
   useEffect(() => {
@@ -65,6 +70,7 @@ export function QueryConsole({
           const getSelectedText = () => handle?.getSelectedText() ?? '';
           onExecuteRef.current?.(getSelectedText);
         },
+        onStatusChange: (status) => onStatusChangeRef.current?.(status),
       });
       handleRef.current = handle;
       setIsReady(true);
@@ -91,7 +97,14 @@ export function QueryConsole({
       return;
     }
 
-    const frame = requestAnimationFrame(() => handleRef.current?.layout());
+    const frame = requestAnimationFrame(() => {
+      const handle = handleRef.current;
+      handle?.layout();
+      const status = handle?.getStatus();
+      if (status) {
+        onStatusChangeRef.current?.(status);
+      }
+    });
 
     return () => cancelAnimationFrame(frame);
   }, [isActive, isReady]);
