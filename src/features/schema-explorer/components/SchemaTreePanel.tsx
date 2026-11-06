@@ -176,14 +176,14 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
   const toggleSchema = (schemaName: string) => {
     setExpandedSchemas((current) => ({
       ...current,
-      [schemaName]: current[schemaName] === undefined ? false : !current[schemaName],
+      [schemaName]: !(current[schemaName] ?? true),
     }));
   };
 
   const toggleTable = (tableKey: string) => {
     setExpandedTables((current) => ({
       ...current,
-      [tableKey]: current[tableKey] === undefined ? false : !current[tableKey],
+      [tableKey]: !(current[tableKey] ?? false),
     }));
   };
 
