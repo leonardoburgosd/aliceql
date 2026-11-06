@@ -99,7 +99,7 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
             onClick={onBack}
             aria-label="Volver a bases de datos"
             title="Volver a bases de datos"
-            className="h-6 w-6 rounded-md bg-surface-container-high/80 hover:bg-surface-bright text-on-surface-variant hover:text-on-surface border border-outline-variant/30 flex items-center justify-center transition-colors"
+            className="h-6 w-6 bg-transparent text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
