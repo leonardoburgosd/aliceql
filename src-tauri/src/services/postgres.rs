@@ -205,6 +205,34 @@ fn extract_pg_value(row: &sqlx::postgres::PgRow, idx: usize, type_name: &str) ->
     }
 }
 
+pub async fn get_routine_definition(
+    config: &ConnectionConfig,
+    schema: &str,
+    name: &str,
+) -> Result<Option<String>, String> {
+    let pool = get_pool(config).await?;
+
+    // pg_get_functiondef reconstruye el CREATE OR REPLACE de la función o
+    // procedimiento. Se consulta bajo demanda para no cargar todas las
+    // definiciones al construir el árbol de esquemas.
+    let sql = r#"
+        SELECT pg_get_functiondef(p.oid)
+        FROM pg_proc p
+        JOIN pg_namespace n ON p.pronamespace = n.oid
+        WHERE n.nspname = $1 AND p.proname = $2
+        LIMIT 1;
+    "#;
+
+    let row = sqlx::query(sql)
+        .bind(schema)
+        .bind(name)
+        .fetch_optional(&pool)
+        .await
+        .map_err(|e| format!("Error consultando la definición de la rutina Postgres: {}", e))?;
+
+    Ok(row.and_then(|row| row.try_get::<Option<String>, _>(0).ok().flatten()))
+}
+
 pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, String> {
     let pool = get_pool(config).await?;
 

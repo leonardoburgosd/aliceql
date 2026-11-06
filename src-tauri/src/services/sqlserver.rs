@@ -155,6 +155,37 @@ pub async fn execute_query(config: &ConnectionConfig, sql: &str) -> Result<Query
     })
 }
 
+pub async fn get_routine_definition(
+    config: &ConnectionConfig,
+    schema: &str,
+    name: &str,
+) -> Result<Option<String>, String> {
+    let mut client = create_client(config).await?;
+
+    // Se consulta bajo demanda para no cargar definiciones (posiblemente
+    // grandes) al construir el árbol de esquemas.
+    let sql = r#"
+        SELECT m.definition
+        FROM sys.objects o
+        JOIN sys.schemas s ON o.schema_id = s.schema_id
+        JOIN sys.sql_modules m ON m.object_id = o.object_id
+        WHERE s.name = @P1 AND o.name = @P2;
+    "#;
+
+    let rows = client
+        .query(sql, &[&schema, &name])
+        .await
+        .map_err(|e| format!("Error consultando la definición de la rutina: {}", e))?
+        .into_first_result()
+        .await
+        .map_err(|e| format!("Error procesando la definición de la rutina: {}", e))?;
+
+    Ok(rows.into_iter().next().and_then(|row| {
+        row.get::<&str, _>(0)
+            .map(|definition| definition.to_string())
+    }))
+}
+
 pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, String> {
     let mut client = create_client(config).await?;
 

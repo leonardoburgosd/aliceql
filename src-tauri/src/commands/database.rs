@@ -38,3 +38,17 @@ pub async fn execute_query(config: ConnectionConfig, sql: String) -> Result<Quer
     }
 }
 
+#[tauri::command]
+pub async fn get_routine_definition(
+    config: ConnectionConfig,
+    schema: String,
+    name: String,
+) -> Result<Option<String>, String> {
+    match config.db_type {
+        DatabaseType::Postgres => postgres::get_routine_definition(&config, &schema, &name).await,
+        DatabaseType::SqlServer => {
+            sqlserver::get_routine_definition(&config, &schema, &name).await
+        }
+    }
+}
+

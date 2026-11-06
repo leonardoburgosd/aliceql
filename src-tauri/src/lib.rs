@@ -3,7 +3,7 @@ pub mod services;
 pub mod commands;
 pub mod errors;
 
-use commands::{execute_query, get_schema, list_databases, test_connection};
+use commands::{execute_query, get_routine_definition, get_schema, list_databases, test_connection};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -14,6 +14,7 @@ pub fn run() {
             list_databases,
             get_schema,
             execute_query,
+            get_routine_definition,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

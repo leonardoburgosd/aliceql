@@ -17,11 +17,12 @@ import {
   Table as TableIcon,
 } from 'lucide-react';
 import { cn } from '../../../utils/cn';
+import { databaseService } from '../../../services/platform/databaseService';
 import { useConnectionStore } from '../../connection/stores/useConnectionStore';
 import { ErdTablePicker } from '../../schema-diagram';
 import { ERD_DIAGRAM_TAB_ID, useWorkspaceStore } from '../../workspace';
 import { useSchemaStore } from '../stores/useSchemaStore';
-import type { ColumnInfo } from '../../../types/database';
+import type { ColumnInfo, RoutineInfo } from '../../../types/database';
 
 interface SchemaTreePanelProps {
   activeTableName: string;
@@ -66,6 +67,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
   const openErdDiagram = useWorkspaceStore((state) => state.openErdDiagram);
   const openFields = useWorkspaceStore((state) => state.openFields);
   const openSqlTab = useWorkspaceStore((state) => state.openSqlTab);
+  const updateTabQuery = useWorkspaceStore((state) => state.updateTabQuery);
   const diagramTableNames = useWorkspaceStore(
     (state) => state.tabs.find((tab) => tab.id === ERD_DIAGRAM_TAB_ID)?.tableNames
   );
@@ -193,6 +195,55 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
     setContextMenu({ visible: true, x: event.clientX, y: event.clientY, tableName, routineName });
   };
 
+  /**
+   * Abre el código de una rutina. La definición no viene en el árbol de
+   * esquemas (sería muy pesado cargar todas), así que se pide bajo demanda
+   * al servidor la primera vez que se abre.
+   */
+  const openRoutineCode = async (routine: RoutineInfo) => {
+    const title = `${routine.schema}.${routine.name}`;
+    const cachedDefinition = routine.definition?.trim();
+
+    if (cachedDefinition) {
+      const tabId = openSqlTab(title, cachedDefinition);
+      updateTabQuery(tabId, cachedDefinition);
+      return;
+    }
+
+    if (!activeConnection) {
+      const message = `-- No hay una conexión activa para cargar la definición de ${title}.`;
+      const tabId = openSqlTab(title, message);
+      updateTabQuery(tabId, message);
+      return;
+    }
+
+    const loadingMessage = `-- Cargando la definición de ${title}...`;
+    const tabId = openSqlTab(title, loadingMessage);
+    updateTabQuery(tabId, loadingMessage);
+
+    try {
+      const fetched = await databaseService.getRoutineDefinition(
+        activeConnection,
+        routine.schema,
+        routine.name
+      );
+      const definition = fetched?.trim();
+
+      if (definition && definition.length > 0) {
+        updateTabQuery(tabId, definition);
+        return;
+      }
+
+      updateTabQuery(
+        tabId,
+        `-- El servidor no devolvió la definición de ${title}.\n-- Puede estar cifrada o el usuario no tiene permiso VIEW DEFINITION.`
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      updateTabQuery(tabId, `-- No se pudo cargar la definición de ${title}.\n-- ${message}`);
+    }
+  };
+
   const handleViewRoutineCode = () => {
     const key = contextMenu.routineName;
 
@@ -202,13 +253,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
         .find((candidate) => `${candidate.schema}.${candidate.name}` === key);
 
       if (routine) {
-        const definition = routine.definition?.trim();
-        openSqlTab(
-          `${routine.schema}.${routine.name}`,
-          definition && definition.length > 0
-            ? definition
-            : `-- El servidor no devolvió la definición de ${routine.schema}.${routine.name}.`
-        );
+        void openRoutineCode(routine);
       }
     }
 
@@ -524,13 +569,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
                           openContextMenu(event, '', `${routine.schema}.${routine.name}`)
                         }
                         onClick={() => {
-                          const definition = routine.definition?.trim();
-                          openSqlTab(
-                            `${routine.schema}.${routine.name}`,
-                            definition && definition.length > 0
-                              ? definition
-                              : `-- El servidor no devolvió la definición de ${routine.schema}.${routine.name}.`
-                          );
+                          void openRoutineCode(routine);
                         }}
                       >
                         <Code2 className="w-[14px] h-[14px] text-secondary shrink-0" strokeWidth={1.75} />

@@ -6,6 +6,11 @@ export interface IDatabaseService {
   listDatabases(config: ConnectionConfig): Promise<string[]>;
   getSchema(config: ConnectionConfig): Promise<SchemaInfo[]>;
   executeQuery(config: ConnectionConfig, sql: string): Promise<QueryResult>;
+  getRoutineDefinition(
+    config: ConnectionConfig,
+    schema: string,
+    name: string
+  ): Promise<string | null>;
 }
 
 export class TauriDatabaseService implements IDatabaseService {
@@ -36,6 +41,22 @@ export class TauriDatabaseService implements IDatabaseService {
   async executeQuery(config: ConnectionConfig, sql: string): Promise<QueryResult> {
     try {
       return await invoke<QueryResult>('execute_query', { config, sql });
+    } catch (err: unknown) {
+      throw this.normalizeError(err);
+    }
+  }
+
+  async getRoutineDefinition(
+    config: ConnectionConfig,
+    schema: string,
+    name: string
+  ): Promise<string | null> {
+    try {
+      return await invoke<string | null>('get_routine_definition', {
+        config,
+        schema,
+        name,
+      });
     } catch (err: unknown) {
       throw this.normalizeError(err);
     }
