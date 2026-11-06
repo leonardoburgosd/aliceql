@@ -83,7 +83,7 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
   return (
     <header 
       ref={headerRef}
-      className="fixed top-0 left-0 right-0 z-50 h-8 bg-surface-container flex items-center justify-between border-b border-outline-variant/20"
+      className="fixed top-0 left-0 right-0 z-[100] h-8 bg-surface-container flex items-center justify-between border-b border-outline-variant/20"
       data-tauri-drag-region
       onDoubleClick={handleHeaderDoubleClick}
       style={{ 

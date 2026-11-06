@@ -87,7 +87,7 @@ export function ConnectionHubView() {
   return (
     <div className="connection-hub h-screen overflow-y-auto" id="connection-hub">
       <header
-        className="fixed top-0 w-full z-50 bg-surface-container-lowest/80 backdrop-blur-xl shadow-hub-header select-none"
+        className="fixed top-0 w-full z-[100] bg-surface-container-lowest/80 backdrop-blur-xl shadow-hub-header select-none"
         data-tauri-drag-region="deep"
       >
         <div className="h-9 w-full pl-2.5 pr-1 flex items-center justify-between">

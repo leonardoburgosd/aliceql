@@ -71,11 +71,6 @@ export function ErdTablePicker({
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-surface-container-lowest/80 backdrop-blur-sm p-4"
       id="erd-table-picker"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
     >
       <div className="w-full max-w-xl bg-surface-container-low rounded-hub-xl shadow-xl flex flex-col max-h-[80vh]">
         <div className="flex items-start justify-between gap-4 p-5 pb-3">

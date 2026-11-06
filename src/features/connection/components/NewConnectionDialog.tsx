@@ -108,11 +108,6 @@ export function NewConnectionDialog({ isOpen, onClose, onSave }: NewConnectionDi
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-surface-container-lowest/80 backdrop-blur-sm p-4"
       id="new-connection-modal"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          handleClose();
-        }
-      }}
     >
       <div className="w-full max-w-lg bg-surface-container-low rounded-hub-xl p-6 shadow-xl flex flex-col gap-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3">
