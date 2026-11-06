@@ -26,10 +26,139 @@ function formatCell(value: DbValue): string {
   return String(value);
 }
 
+const RESULT_ROW_HEIGHT = 24;
+const RESULT_OVERSCAN = 10;
+// Se renderizan filas de sobra para cubrir la altura máxima del panel, de modo
+// que redimensionarlo no obliga a recalcular ni volver a renderizar la tabla.
+const RESULT_RENDER_ROWS = 40;
+
+interface VirtualizedResultTableProps {
+  result: QueryResultWithMeta;
+}
+
+/**
+ * Tabla de resultados virtualizada: solo monta en el DOM las filas visibles
+ * (más un pequeño margen). Con resultados de miles de filas esto evita que
+ * cada re-render o cambio de altura tenga que recalcular toda la tabla.
+ */
+function VirtualizedResultTable({ result }: VirtualizedResultTableProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pendingScrollTopRef = useRef(0);
+  const frameRef = useRef<number | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+
+  // Al cambiar de resultado volvemos al inicio de la tabla.
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element) {
+      element.scrollTop = 0;
+    }
+    setScrollTop(0);
+  }, [result]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+      }
+    },
+    []
+  );
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    pendingScrollTopRef.current = event.currentTarget.scrollTop;
+
+    if (frameRef.current !== null) {
+      return;
+    }
+
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      setScrollTop(pendingScrollTopRef.current);
+    });
+  };
+
+  const totalRows = result.rows.length;
+  const firstVisibleRow = Math.floor(scrollTop / RESULT_ROW_HEIGHT);
+  const startIndex = Math.max(0, firstVisibleRow - RESULT_OVERSCAN);
+  const endIndex = Math.min(
+    totalRows,
+    firstVisibleRow + RESULT_RENDER_ROWS + RESULT_OVERSCAN
+  );
+  const topSpacerHeight = startIndex * RESULT_ROW_HEIGHT;
+  const bottomSpacerHeight = Math.max(0, (totalRows - endIndex) * RESULT_ROW_HEIGHT);
+  const columnCount = result.columns.length + 1;
+
+  return (
+    <div ref={scrollRef} onScroll={handleScroll} className="absolute inset-0 overflow-auto">
+      <table className="w-full border-collapse text-[12px] font-mono" id="query-result-table">
+        <thead className="sticky top-0 z-10">
+          <tr className="bg-surface-container text-left text-on-surface-variant">
+            <th className="px-3 py-1.5 font-medium border-b border-outline-variant/30 whitespace-nowrap text-outline">
+              #
+            </th>
+            {result.columns.map((column) => (
+              <th
+                key={column}
+                className="px-3 py-1.5 font-medium border-b border-outline-variant/30 whitespace-nowrap"
+              >
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-outline-variant/20">
+          {topSpacerHeight > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={columnCount} style={{ height: topSpacerHeight, padding: 0 }} />
+            </tr>
+          )}
+          {result.rows.slice(startIndex, endIndex).map((row, index) => {
+            const rowIndex = startIndex + index;
+
+            return (
+              <tr
+                key={`result-row-${rowIndex}`}
+                className="hover:bg-surface-container/40 transition-colors"
+                style={{ height: RESULT_ROW_HEIGHT }}
+              >
+                <td className="px-3 py-0 align-middle text-outline tabular-nums">
+                  {rowIndex + 1}
+                </td>
+                {result.columns.map((column, columnIndex) => {
+                  const value = row[columnIndex];
+                  const isNull = value === null || value === undefined;
+
+                  return (
+                    <td
+                      key={`${column}-${columnIndex}`}
+                      className={cn(
+                        'px-3 py-0 align-middle whitespace-nowrap max-w-[420px] truncate',
+                        isNull ? 'text-outline italic' : 'text-on-surface'
+                      )}
+                      title={isNull ? 'NULL' : formatCell(value)}
+                    >
+                      {formatCell(value)}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+          {bottomSpacerHeight > 0 && (
+            <tr aria-hidden="true">
+              <td colSpan={columnCount} style={{ height: bottomSpacerHeight, padding: 0 }} />
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function QueryResultPanel({ feedback, className }: QueryResultPanelProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [height, setHeight] = useState(300); // altura por defecto
-  const [isResizing, setIsResizing] = useState(false);
   const [activeTabIndex, setActiveTabIndex] = useState(0);
   const [isSplitView, setIsSplitView] = useState(false);
   const [leftPanelIndex, setLeftPanelIndex] = useState(0);
@@ -37,7 +166,8 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
   const [draggedTabIndex, setDraggedTabIndex] = useState<number | null>(null);
   const [dropZone, setDropZone] = useState<'left' | 'right' | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+
   const MIN_HEIGHT = 150;
   const MAX_HEIGHT = 600;
 
@@ -51,41 +181,65 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
     }
   }, [feedback.status, feedback.results.length]);
 
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isResizing || !panelRef.current) return;
-
-      const panel = panelRef.current;
-      const rect = panel.getBoundingClientRect();
-      const newHeight = rect.bottom - e.clientY;
-
-      if (newHeight >= MIN_HEIGHT && newHeight <= MAX_HEIGHT) {
-        setHeight(newHeight);
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsResizing(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-
-    if (isResizing) {
-      document.body.style.cursor = 'row-resize';
-      document.body.style.userSelect = 'none';
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-    }
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isResizing]);
+  // Limpia cualquier listener de arrastre si el componente se desmonta.
+  useEffect(() => () => resizeCleanupRef.current?.(), []);
 
   const handleResizeStart = (e: ReactMouseEvent) => {
     e.preventDefault();
-    setIsResizing(true);
+
+    const panel = panelRef.current;
+    if (!panel) {
+      return;
+    }
+
+    // Guardamos el borde inferior al iniciar: la altura del panel se calcula
+    // respecto a ese punto y así evitamos leer el layout en cada movimiento.
+    const rect = panel.getBoundingClientRect();
+    const panelBottom = rect.bottom;
+    let nextHeight = rect.height;
+    let frame: number | null = null;
+
+    // Durante el arrastre actualizamos el estilo directamente en el DOM.
+    // Así evitamos re-renderizar la tabla completa (que puede tener miles de
+    // filas) en cada mousemove, que es lo que provocaba el salto/lentitud.
+    const applyHeight = () => {
+      frame = null;
+      panel.style.height = `${nextHeight}px`;
+    };
+
+    const handleMouseMove = (event: MouseEvent) => {
+      const newHeight = panelBottom - event.clientY;
+      nextHeight = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, newHeight));
+
+      if (frame === null) {
+        frame = requestAnimationFrame(applyHeight);
+      }
+    };
+
+    const cleanup = () => {
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+        frame = null;
+      }
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      resizeCleanupRef.current = null;
+    };
+
+    const handleMouseUp = () => {
+      cleanup();
+      // Consolidamos la altura final en el estado de React una sola vez.
+      panel.style.height = `${nextHeight}px`;
+      setHeight(nextHeight);
+    };
+
+    resizeCleanupRef.current = cleanup;
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
   };
 
   const handleDragStart = (e: DragEvent<HTMLButtonElement>, index: number) => {
@@ -151,49 +305,7 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
   };
 
   const renderResultTable = (result: QueryResultWithMeta) => (
-    <div className="absolute inset-0 overflow-auto">
-      <table className="w-full border-collapse text-[12px] font-mono" id="query-result-table">
-        <thead className="sticky top-0 z-10">
-          <tr className="bg-surface-container text-left text-on-surface-variant">
-            <th className="px-3 py-1.5 font-medium border-b border-outline-variant/30 whitespace-nowrap text-outline">
-              #
-            </th>
-            {result.columns.map((column) => (
-              <th
-                key={column}
-                className="px-3 py-1.5 font-medium border-b border-outline-variant/30 whitespace-nowrap"
-              >
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-outline-variant/20">
-          {result.rows.map((row, rowIndex) => (
-            <tr key={`result-row-${rowIndex}`} className="hover:bg-surface-container/40 transition-colors">
-              <td className="px-3 py-1 text-outline tabular-nums">{rowIndex + 1}</td>
-              {result.columns.map((column, columnIndex) => {
-                const value = row[columnIndex];
-                const isNull = value === null || value === undefined;
-
-                return (
-                  <td
-                    key={`${column}-${columnIndex}`}
-                    className={cn(
-                      'px-3 py-1 whitespace-nowrap max-w-[420px] truncate',
-                      isNull ? 'text-outline italic' : 'text-on-surface'
-                    )}
-                    title={isNull ? 'NULL' : formatCell(value)}
-                  >
-                    {formatCell(value)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <VirtualizedResultTable result={result} />
   );
 
   if (feedback.status === 'idle' || isCollapsed) {
