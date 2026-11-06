@@ -14,6 +14,8 @@ pub struct ColumnInfo {
     pub data_type: String,
     pub is_nullable: bool,
     pub is_primary_key: bool,
+    pub is_identity: bool,
+    pub is_computed: bool,
     pub default_value: Option<String>,
 }
 

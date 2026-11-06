@@ -116,6 +116,10 @@ pub async fn execute_query(config: &ConnectionConfig, sql: &str) -> Result<Query
     }
 }
 
+fn hex_encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
 fn extract_pg_value(row: &sqlx::postgres::PgRow, idx: usize, type_name: &str) -> Value {
     match type_name {
         "BOOL" => row
@@ -191,6 +195,12 @@ fn extract_pg_value(row: &sqlx::postgres::PgRow, idx: usize, type_name: &str) ->
             .flatten()
             .map(|d| Value::String(d.to_string()))
             .unwrap_or(Value::Null),
+        "BYTEA" => row
+            .try_get::<Option<Vec<u8>>, _>(idx)
+            .ok()
+            .flatten()
+            .map(|bytes| Value::String(format!("0x{}", hex_encode(&bytes))))
+            .unwrap_or(Value::Null),
         _ => {
             if let Ok(Some(s)) = row.try_get::<Option<String>, _>(idx) {
                 Value::String(s)
@@ -259,7 +269,9 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
             c.data_type, 
             (c.is_nullable = 'YES') AS is_nullable,
             c.column_default,
-            COALESCE(pk.is_pk, false) AS is_primary_key
+            COALESCE(pk.is_pk, false) AS is_primary_key,
+            (c.is_identity = 'YES') AS is_identity,
+            (c.is_generated <> 'NEVER') AS is_computed
         FROM information_schema.columns c
         LEFT JOIN (
             SELECT 
@@ -334,6 +346,8 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
         let is_nullable: bool = row.try_get(4).unwrap_or(true);
         let default_val: Option<String> = row.try_get(5).ok().flatten();
         let is_pk: bool = row.try_get(6).unwrap_or(false);
+        let is_identity: bool = row.try_get(7).unwrap_or(false);
+        let is_computed: bool = row.try_get(8).unwrap_or(false);
 
         columns_map
             .entry((schema_name, table_name))
@@ -343,6 +357,8 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
                 data_type,
                 is_nullable,
                 is_primary_key: is_pk,
+                is_identity,
+                is_computed,
                 default_value: default_val,
             });
     }

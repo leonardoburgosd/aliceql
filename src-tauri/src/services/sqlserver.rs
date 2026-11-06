@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::time::Instant;
-use tiberius::{AuthMethod, Client, ColumnData, Config};
+use tiberius::{AuthMethod, Client, ColumnData, Config, FromSql};
 use tokio::net::TcpStream;
 use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 use serde_json::Value;
@@ -88,22 +88,54 @@ fn column_data_to_json(col: &ColumnData) -> Value {
             .map(|n| Value::String(n.to_string()))
             .unwrap_or(Value::Null),
         ColumnData::DateTime(val) => val
-            .map(|d| Value::String(format!("{:?}", d)))
+            .and_then(|d| {
+                chrono::NaiveDateTime::from_sql(&ColumnData::DateTime(Some(d)))
+                    .ok()
+                    .flatten()
+            })
+            .map(|d| Value::String(d.format("%Y-%m-%dT%H:%M:%S%.f").to_string()))
             .unwrap_or(Value::Null),
         ColumnData::SmallDateTime(val) => val
-            .map(|d| Value::String(format!("{:?}", d)))
+            .and_then(|d| {
+                chrono::NaiveDateTime::from_sql(&ColumnData::SmallDateTime(Some(d)))
+                    .ok()
+                    .flatten()
+            })
+            .map(|d| Value::String(d.format("%Y-%m-%dT%H:%M:%S%.f").to_string()))
             .unwrap_or(Value::Null),
         ColumnData::Time(val) => val
-            .map(|d| Value::String(format!("{:?}", d)))
+            .and_then(|t| {
+                chrono::NaiveTime::from_sql(&ColumnData::Time(Some(t)))
+                    .ok()
+                    .flatten()
+            })
+            .map(|t| Value::String(t.format("%H:%M:%S%.f").to_string()))
             .unwrap_or(Value::Null),
         ColumnData::Date(val) => val
-            .map(|d| Value::String(format!("{:?}", d)))
+            .and_then(|d| {
+                chrono::NaiveDate::from_sql(&ColumnData::Date(Some(d)))
+                    .ok()
+                    .flatten()
+            })
+            .map(|d| Value::String(d.format("%Y-%m-%d").to_string()))
             .unwrap_or(Value::Null),
         ColumnData::DateTime2(val) => val
-            .map(|d| Value::String(format!("{:?}", d)))
+            .and_then(|d| {
+                chrono::NaiveDateTime::from_sql(&ColumnData::DateTime2(Some(d)))
+                    .ok()
+                    .flatten()
+            })
+            .map(|d| Value::String(d.format("%Y-%m-%dT%H:%M:%S%.f").to_string()))
             .unwrap_or(Value::Null),
         ColumnData::DateTimeOffset(val) => val
-            .map(|d| Value::String(format!("{:?}", d)))
+            .and_then(|d| {
+                chrono::DateTime::<chrono::FixedOffset>::from_sql(&ColumnData::DateTimeOffset(
+                    Some(d),
+                ))
+                .ok()
+                .flatten()
+            })
+            .map(|d| Value::String(d.format("%Y-%m-%dT%H:%M:%S%.f%:z").to_string()))
             .unwrap_or(Value::Null),
         ColumnData::Xml(val) => val
             .as_ref()
@@ -216,7 +248,9 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
             tp.name AS data_type,
             c.is_nullable,
             ISNULL(pk.is_primary_key, 0) AS is_primary_key,
-            object_definition(c.default_object_id) AS default_value
+            object_definition(c.default_object_id) AS default_value,
+            c.is_identity,
+            c.is_computed
         FROM sys.columns c
         JOIN sys.objects t ON c.object_id = t.object_id
         JOIN sys.schemas s ON t.schema_id = s.schema_id
@@ -296,6 +330,8 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
         let is_nullable = row.get::<bool, _>(4).unwrap_or(true);
         let is_pk = row.get::<i32, _>(5).unwrap_or(0) == 1;
         let def_val = row.get::<&str, _>(6).map(|s| s.to_string());
+        let is_identity = row.get::<bool, _>(7).unwrap_or(false);
+        let is_computed = row.get::<bool, _>(8).unwrap_or(false);
 
         columns_map
             .entry((schema_name, table_name))
@@ -305,6 +341,8 @@ pub async fn get_schema(config: &ConnectionConfig) -> Result<Vec<SchemaInfo>, St
                 data_type,
                 is_nullable,
                 is_primary_key: is_pk,
+                is_identity,
+                is_computed,
                 default_value: def_val,
             });
     }

@@ -25,6 +25,8 @@ export interface ColumnInfo {
   data_type: string;
   is_nullable: boolean;
   is_primary_key: boolean;
+  is_identity?: boolean;
+  is_computed?: boolean;
   default_value?: string | null;
 }
 
