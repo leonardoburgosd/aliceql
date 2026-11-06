@@ -56,6 +56,7 @@ export function FileMenu() {
   const [isBusy, setIsBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const saveHandlerRef = useRef<() => void>(() => {});
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
   const canSave = activeTab?.kind === 'query';
@@ -155,6 +156,37 @@ export function FileMenu() {
     }
   };
 
+  // Mantiene una referencia al guardado más reciente para el atajo Ctrl+S.
+  useEffect(() => {
+    saveHandlerRef.current = () => {
+      void handleSave();
+    };
+  });
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const isSaveShortcut =
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 's';
+
+      if (!isSaveShortcut) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (!event.repeat) {
+        saveHandlerRef.current();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
+
   return (
     <div className="relative" ref={containerRef}>
       <button
@@ -205,6 +237,7 @@ export function FileMenu() {
             type="button"
             role="menuitem"
             id="btn-save-sql-file"
+            aria-keyshortcuts="Control+S"
             onClick={() => void handleSave()}
             disabled={!canSave || isBusy}
             title={
@@ -221,7 +254,12 @@ export function FileMenu() {
           >
             <Save className="w-[14px] h-[14px] text-secondary" strokeWidth={1.75} />
             <span>Guardar archivo</span>
-            <span className="ml-auto text-[10px] font-mono text-outline">.sql</span>
+            <span className="ml-auto flex items-center gap-1.5">
+              <span className="text-[10px] font-mono text-outline">.sql</span>
+              <kbd className="px-1 py-0.5 rounded border border-outline-variant/40 bg-surface-container text-[9px] font-mono text-outline leading-none">
+                Ctrl+S
+              </kbd>
+            </span>
           </button>
         </div>
       )}
