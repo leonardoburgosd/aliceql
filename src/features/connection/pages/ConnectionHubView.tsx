@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { AlertCircle, Database, Plus } from 'lucide-react';
+import { AlertCircle, Database, Minus, Plus, X } from 'lucide-react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import brandIcon from '../../../assets/icon.svg';
 import { useAppStore } from '../../../stores/useAppStore';
 import { windowService } from '../../../services/platform/windowService';
@@ -25,6 +26,22 @@ export function ConnectionHubView() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+
+  const handleMinimize = async () => {
+    try {
+      await getCurrentWindow().minimize();
+    } catch (error) {
+      console.error('Error al minimizar:', error);
+    }
+  };
+
+  const handleClose = async () => {
+    try {
+      await getCurrentWindow().close();
+    } catch (error) {
+      console.error('Error al cerrar:', error);
+    }
+  };
 
   const handleOpenConnection = async (connection: ConnectionConfig) => {
     setConnectionError(null);
@@ -69,18 +86,42 @@ export function ConnectionHubView() {
 
   return (
     <div className="connection-hub h-screen overflow-y-auto" id="connection-hub">
-      <header className="fixed top-0 w-full z-50 bg-surface-container-lowest/80 backdrop-blur-xl shadow-hub-header">
-        <div className="h-14 max-w-7xl mx-auto px-6 lg:px-12 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src={brandIcon} alt="" className="h-6 w-auto" aria-hidden="true" />
-            <span className="font-display text-headline-lg font-semibold tracking-tight text-on-surface">
+      <header
+        className="fixed top-0 w-full z-50 bg-surface-container-lowest/80 backdrop-blur-xl shadow-hub-header select-none"
+        data-tauri-drag-region="deep"
+      >
+        <div className="h-9 w-full pl-2.5 pr-1 flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <img src={brandIcon} alt="" className="h-4 w-auto" aria-hidden="true" />
+            <span className="font-display text-[13px] leading-none font-semibold tracking-tight text-on-surface">
               AliceQL
             </span>
+          </div>
+
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={handleMinimize}
+              aria-label="Minimizar"
+              title="Minimizar"
+              className="h-7 w-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-surface-bright hover:text-on-surface transition-colors"
+            >
+              <Minus className="w-3.5 h-3.5" strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Cerrar"
+              title="Cerrar"
+              className="h-7 w-7 rounded-md flex items-center justify-center text-on-surface-variant hover:bg-error hover:text-on-error transition-colors"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="w-full pt-14 bg-surface min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-start">
+      <main className="w-full pt-9 bg-surface min-h-[calc(100vh-2.25rem)] flex flex-col items-center justify-start">
         <div className="w-full max-w-7xl mx-auto px-6 lg:px-12 py-8 flex-1 flex flex-col">
           <div className="flex flex-col w-full">
             <div className="flex flex-col gap-6">
