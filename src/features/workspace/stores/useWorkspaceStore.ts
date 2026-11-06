@@ -8,6 +8,7 @@ export interface WorkspaceTab {
   readonly title: string;
   readonly tableName?: string;
   readonly fileName?: string;
+  readonly filePath?: string;
   readonly tableNames?: string[];
   query?: string;
 }
@@ -45,6 +46,8 @@ interface WorkspaceState {
   setErdTables: (id: string, tableNames: string[]) => void;
   openFile: (fileName: string) => void;
   openSqlTab: (title: string, query: string) => string;
+  openSqlFileTab: (path: string, name: string, content: string) => string;
+  updateTabFilePath: (id: string, path: string, name: string) => void;
   addQuery: () => string;
   closeTab: (id: string) => void;
   setActiveTab: (id: string) => void;
@@ -243,6 +246,37 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set((state) => ({ tabs: [...state.tabs, newTab], activeTabId: newTab.id }));
 
     return newTab.id;
+  },
+
+  openSqlFileTab: (path, name, content) => {
+    const existing = get().tabs.find(
+      (tab) => tab.kind === 'query' && tab.filePath === path
+    );
+
+    if (existing) {
+      set({ activeTabId: existing.id });
+      return existing.id;
+    }
+
+    const newTab: WorkspaceTab = {
+      id: `tab-query-file-${Date.now()}`,
+      kind: 'query',
+      title: name,
+      query: content,
+      filePath: path,
+    };
+
+    set((state) => ({ tabs: [...state.tabs, newTab], activeTabId: newTab.id }));
+
+    return newTab.id;
+  },
+
+  updateTabFilePath: (id, path, name) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) =>
+        tab.id === id ? { ...tab, filePath: path, title: name } : tab
+      ),
+    }));
   },
 
   addQuery: () => {

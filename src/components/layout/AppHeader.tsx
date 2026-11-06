@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Search, Table, X as XIcon, Minus, Square } from 'lucide-react';
 import { useSchemaStore } from '../../features/schema-explorer';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { FileMenu } from './FileMenu';
 
 interface AppHeaderProps {
   onOpenTable: (tableName: string) => void;
@@ -104,6 +105,7 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
             <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         )}
+        <FileMenu />
       </div>
 
       {/* Barra de búsqueda centrada */}

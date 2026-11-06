@@ -24,6 +24,7 @@ tiberius = { version = "0.12", default-features = false, features = ["tds73", "c
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 thiserror = "2"
+tauri-plugin-dialog = "2"
 
 [profile.release]
 codegen-units = 1
