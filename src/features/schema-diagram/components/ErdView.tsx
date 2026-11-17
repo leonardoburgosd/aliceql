@@ -53,6 +53,10 @@ const ROW_HEIGHT = 24;
 const MAX_VISIBLE_COLUMNS = 8;
 const CANVAS_PADDING = 80;
 
+function relationshipKey(rel: Relationship): string {
+  return `${rel.from}->${rel.fromColumn}->${rel.to}`;
+}
+
 function defaultPosition(index: number): NodePosition {
   return {
     x: 40 + (index % NODES_PER_ROW) * NODE_GAP_X,
@@ -222,6 +226,7 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
   const [focusedName, setFocusedName] = useState<string | null>(null);
   const [isInspectorCollapsed, setIsInspectorCollapsed] = useState(true);
   const [zoom, setZoom] = useState(1); // Estado de zoom
+  const [activeRelationship, setActiveRelationship] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef<DragState | null>(null);
   const panStateRef = useRef<PanState | null>(null);
@@ -243,10 +248,21 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
 
   const selectionKey = tableNames.join('|');
 
+  // Tablas que participan en la relación seleccionada (para resaltarlas)
+  const highlightedTables = useMemo(() => {
+    if (!activeRelationship) {
+      return new Set<string>();
+    }
+
+    const active = relationships.find((rel) => relationshipKey(rel) === activeRelationship);
+    return active ? new Set([active.from, active.to]) : new Set<string>();
+  }, [activeRelationship, relationships]);
+
   useEffect(() => {
     dragStateRef.current = null;
     setDraggingName(null);
     setFocusedName(null);
+    setActiveRelationship(null);
     
     // Calcular layout automático cuando cambien las tablas o relaciones
     if (tableNames.length > 0 && relationships.length > 0) {
@@ -690,17 +706,37 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                 const cx2 = x2 - controlOffset;
                 
                 const pathD = `M ${x1},${y1} C ${cx1},${y1} ${cx2},${y2} ${x2},${y2}`;
+                const key = relationshipKey(rel);
+                const isActive = activeRelationship === key;
                 
                 return (
-                  <path
-                    key={`${rel.from}-${rel.fromColumn}-${rel.to}-${index}`}
-                    d={pathD}
-                    stroke="#8083ff"
-                    strokeWidth="2"
-                    fill="none"
-                    opacity="0.6"
-                    markerEnd="url(#arrowhead)"
-                  />
+                  <g key={`${key}-${index}`}>
+                    {/* Zona de clic ampliada (trazo invisible) */}
+                    <path
+                      d={pathD}
+                      stroke="transparent"
+                      strokeWidth="16"
+                      fill="none"
+                      pointerEvents="stroke"
+                      className="cursor-pointer"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setActiveRelationship((current) => (current === key ? null : key));
+                      }}
+                    />
+                    <path
+                      d={pathD}
+                      stroke="#8083ff"
+                      strokeWidth={isActive ? 2.5 : 2}
+                      fill="none"
+                      opacity={isActive ? 1 : 0.6}
+                      strokeDasharray={isActive ? '7 6' : undefined}
+                      markerEnd="url(#arrowhead)"
+                      className="transition-all duration-150"
+                      pointerEvents="none"
+                    />
+                  </g>
                 );
               })}
             </svg>
@@ -724,7 +760,9 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                     'erd-node-card absolute z-20 w-60 touch-none select-none',
                     draggingName === tableName ? 'z-30 cursor-grabbing shadow-2xl' : 'cursor-grab',
                     'bg-surface-container-high/95 rounded-xl shadow-xl overflow-hidden border',
-                    isFocused ? 'border-primary/70' : 'border-outline-variant/40'
+                    isFocused ? 'border-primary/70' : 'border-outline-variant/40',
+                    highlightedTables.has(tableName) &&
+                      'border-primary/80 ring-1 ring-primary/50 shadow-[0_0_26px_rgba(128,131,255,0.32)]'
                   )}
                   style={{
                     left: bounds.x - worldBounds.minX + CANVAS_PADDING,
