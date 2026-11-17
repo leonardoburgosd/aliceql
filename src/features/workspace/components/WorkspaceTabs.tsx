@@ -103,6 +103,20 @@ export function WorkspaceTabs() {
         data-title={tab.title}
         data-kind={tab.kind}
         onClick={() => setActiveTab(tab.id)}
+        onMouseDown={(event) => {
+          if (event.button === 1) {
+            event.preventDefault();
+          }
+        }}
+        onAuxClick={(event) => {
+          if (event.button !== 1) {
+            return;
+          }
+
+          event.preventDefault();
+          event.stopPropagation();
+          closeTab(tab.id);
+        }}
         onContextMenu={(event) => {
           if (tab.kind !== 'erd') {
             return;
