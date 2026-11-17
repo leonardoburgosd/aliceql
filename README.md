@@ -6,6 +6,23 @@ Inspirado en la interfaz y experiencia de VS Code según las especificaciones de
 
 ---
 
+## ⬇️ Descarga e Instalación (Windows)
+
+Instaladores listos para usar, incluidos en este repositorio:
+
+| Instalador | Descripción |
+| --- | --- |
+| **[AliceQL_0.1.0_x64-setup.exe](installers/AliceQL_0.1.0_x64-setup.exe)** | Recomendado. Instalador NSIS con desinstalador incluido. |
+| **[AliceQL_0.1.0_x64_en-US.msi](installers/AliceQL_0.1.0_x64_en-US.msi)** | Instalador MSI tradicional (Windows Installer / GPO). |
+
+1. Descarga uno de los instaladores (haz clic en el enlace y luego en **Download**).
+2. Ejecútalo y sigue el asistente. Requiere **WebView2** (ya incluido en Windows 11 y en Windows 10 actualizado).
+3. Abre **AliceQL** desde el menú Inicio.
+
+> Los instaladores corresponden a la versión **0.1.0**. Para regenerarlos: `npm run tauri build` (ver [Generar Instalador de Producción](#-generar-instalador-de-producción)).
+
+---
+
 ## 🚀 Características Implementadas
 
 1. **Soporte Nativo Multi-Motor**:

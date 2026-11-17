@@ -6,12 +6,12 @@ import {
   Calendar,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   Code2,
   Columns,
   Key,
   Link2,
   Loader2,
+  Menu,
   Network,
   Search,
   Table as TableIcon,
@@ -299,35 +299,37 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
         ref={sidebarRef}
         id="app-sidebar"
         style={{ width: isCollapsed ? COLLAPSED_WIDTH : sidebarWidth }}
-        className="fixed left-0 top-8 bottom-7 bg-surface-container-low/95 backdrop-blur-xl z-30 p-3 flex flex-col gap-2 h-[calc(100vh-56px)] overflow-hidden transition-[width] duration-200"
+        className={cn(
+          'fixed left-0 top-8 bottom-7 bg-surface-container-low/95 backdrop-blur-xl z-30 flex flex-col gap-2 h-[calc(100vh-56px)] overflow-hidden transition-[width] duration-200',
+          isCollapsed ? 'p-1.5' : 'p-3'
+        )}
       >
         {!isCollapsed ? (
           <>
-            <div className="px-1 pb-1 min-w-0 flex items-center justify-end gap-2">
+            <div className="min-w-0 flex items-center gap-1">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-outline w-4 h-4 pointer-events-none"
+                  strokeWidth={1.75}
+                />
+                <input
+                  id="tree-search"
+                  type="text"
+                  value={searchValue}
+                  onChange={(event) => setSearchValue(event.target.value)}
+                  placeholder="Buscar tablas..."
+                  className="w-full pl-8 pr-2.5 py-1.5 h-[38px] bg-surface-container-highest text-on-surface placeholder:text-outline text-[12px] rounded-lg focus:outline-none focus:ring-1 focus:ring-primary border border-transparent"
+                />
+              </div>
               <button
                 type="button"
                 onClick={handleToggleCollapse}
-                className="shrink-0 p-1 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
+                className="shrink-0 flex items-center justify-center h-[38px] w-[34px] rounded-lg hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
                 title="Colapsar panel"
                 aria-label="Colapsar panel"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
               </button>
-            </div>
-
-            <div className="relative w-full">
-              <Search
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-outline w-4 h-4"
-                strokeWidth={1.75}
-              />
-              <input
-                id="tree-search"
-                type="text"
-                value={searchValue}
-                onChange={(event) => setSearchValue(event.target.value)}
-                placeholder="Buscar tablas..."
-                className="w-full pl-8 pr-2.5 py-1.5 h-[38px] bg-surface-container-highest text-on-surface placeholder:text-outline text-[12px] rounded-lg focus:outline-none focus:ring-1 focus:ring-primary border border-transparent"
-              />
             </div>
 
             <nav
@@ -584,20 +586,34 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
       </nav>
           </>
         ) : (
-          <div className="flex flex-col items-center gap-4 pt-2">
+          <div className="flex flex-col items-center gap-1 pt-0">
             <button
               type="button"
               onClick={handleToggleCollapse}
-              className="p-2 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
+              className="flex items-center justify-center w-8 h-8 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
               title="Expandir panel"
               aria-label="Expandir panel"
             >
-              <ChevronRight className="w-5 h-5" strokeWidth={1.75} />
+              <Menu className="w-5 h-5" strokeWidth={1.75} />
             </button>
-            <div className="flex flex-col items-center gap-3 text-outline">
+            <button
+              type="button"
+              onClick={handleToggleCollapse}
+              className="flex items-center justify-center w-8 h-8 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
+              title="Expandir panel"
+              aria-label="Expandir panel"
+            >
               <TableIcon className="w-5 h-5" strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleCollapse}
+              className="flex items-center justify-center w-8 h-8 rounded hover:bg-surface-container-high/60 text-outline hover:text-on-surface transition-colors"
+              title="Expandir panel"
+              aria-label="Expandir panel"
+            >
               <Code2 className="w-5 h-5" strokeWidth={1.75} />
-            </div>
+            </button>
           </div>
         )}
         

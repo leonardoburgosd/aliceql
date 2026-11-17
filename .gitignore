@@ -122,6 +122,12 @@ coverage/
 *.lcov
 
 # ===========================
+# Installers (excepciones para descarga directa desde el repositorio)
+# ===========================
+!installers/*.exe
+!installers/*.msi
+
+# ===========================
 # Misc
 # ===========================
 *.suo
