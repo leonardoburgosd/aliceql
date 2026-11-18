@@ -3,13 +3,8 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   Braces,
-  Calendar,
-  ChevronDown,
   ChevronLeft,
   Code2,
-  Columns,
-  Key,
-  Link2,
   Loader2,
   Menu,
   Network,
@@ -22,7 +17,8 @@ import { useConnectionStore } from '../../connection/stores/useConnectionStore';
 import { ErdTablePicker } from '../../schema-diagram';
 import { ERD_DIAGRAM_TAB_ID, useWorkspaceStore } from '../../workspace';
 import { useSchemaStore } from '../stores/useSchemaStore';
-import type { ColumnInfo, RoutineInfo } from '../../../types/database';
+import { DatabaseTreeNode } from './DatabaseTreeNode';
+import type { RoutineInfo } from '../../../types/database';
 
 interface SchemaTreePanelProps {
   activeTableName: string;
@@ -38,32 +34,20 @@ interface ContextMenuState {
   routineName: string;
 }
 
-function ColumnGlyph({ column }: { column: ColumnInfo }) {
-  const type = column.data_type.toLowerCase();
-  const isDate = type.includes('date') || type.includes('time');
-  const className = cn(
-    'w-[14px] h-[14px] shrink-0',
-    column.is_primary_key ? 'text-tertiary' : 'text-outline'
-  );
-
-  if (column.is_primary_key) {
-    return <Key className={className} strokeWidth={1.75} />;
-  }
-  if (column.name.toLowerCase().endsWith('_id')) {
-    return <Link2 className={className} strokeWidth={1.75} />;
-  }
-  if (isDate) {
-    return <Calendar className={className} strokeWidth={1.75} />;
-  }
-  return <Columns className={className} strokeWidth={1.75} />;
-}
-
 export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: SchemaTreePanelProps) {
   const schemas = useSchemaStore((state) => state.schemas);
   const isLoading = useSchemaStore((state) => state.isLoading);
   const error = useSchemaStore((state) => state.error);
   const fetchSchema = useSchemaStore((state) => state.fetchSchema);
+  const databases = useSchemaStore((state) => state.databases);
+  const schemasByDatabase = useSchemaStore((state) => state.schemasByDatabase);
+  const activeDatabase = useSchemaStore((state) => state.activeDatabase);
+  const loadingDatabases = useSchemaStore((state) => state.loadingDatabases);
+  const databaseErrors = useSchemaStore((state) => state.databaseErrors);
+  const loadDatabaseSchema = useSchemaStore((state) => state.loadDatabaseSchema);
+  const selectDatabase = useSchemaStore((state) => state.selectDatabase);
   const activeConnection = useConnectionStore((state) => state.activeConnection);
+  const selectConnection = useConnectionStore((state) => state.selectConnection);
   const openErdDiagram = useWorkspaceStore((state) => state.openErdDiagram);
   const openFields = useWorkspaceStore((state) => state.openFields);
   const openSqlTab = useWorkspaceStore((state) => state.openSqlTab);
@@ -74,7 +58,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
 
   const [searchValue, setSearchValue] = useState('');
   const [isDiagramPickerOpen, setIsDiagramPickerOpen] = useState(false);
-  const [isTablesGroupExpanded, setIsTablesGroupExpanded] = useState(true);
+  const [expandedDatabases, setExpandedDatabases] = useState<Record<string, boolean>>({});
   const [isRoutinesGroupExpanded, setIsRoutinesGroupExpanded] = useState(false);
   const [expandedSchemas, setExpandedSchemas] = useState<Record<string, boolean>>({});
   const [expandedTables, setExpandedTables] = useState<Record<string, boolean>>({});
@@ -283,15 +267,16 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
     setContextMenu((current) => ({ ...current, visible: false }));
   };
 
-  const isStoredProcedure = (routineType: string) =>
-    routineType.toUpperCase().includes('PROCEDURE');
-
-  const totalTables = schemas.reduce((sum, schema) => sum + schema.tables.length, 0);
-  const totalRoutines = schemas.reduce(
-    (sum, schema) =>
-      sum + schema.routines.filter((routine) => isStoredProcedure(routine.routine_type)).length,
-    0
-  );
+  /**
+   * Cambia la base de datos activa de la conexión: las consultas y el ERD
+   * trabajan siempre contra la base cuyas tablas se están abriendo.
+   */
+  const switchDatabase = (database: string) => {
+    if (activeConnection && database !== activeConnection.database) {
+      selectConnection({ ...activeConnection, database });
+      selectDatabase(database);
+    }
+  };
 
   return (
     <>
@@ -361,228 +346,64 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
           </div>
         )}
 
-        {!isLoading && !error && schemas.length === 0 && (
+        {!isLoading && !error && databases.length === 0 && (
           <p className="px-2 py-2 text-[12px] text-outline">
             El esquema está vacío o aún no hay una conexión activa.
           </p>
         )}
 
-        {!isLoading && !error && schemas.length > 0 && (
-          <div className="tree-node flex flex-col">
-            <button
-              type="button"
-              onClick={() => setIsTablesGroupExpanded((current) => !current)}
-              onContextMenu={(event) => openContextMenu(event, '')}
-              className="tree-header flex items-center gap-1.5 py-1 px-2 text-on-surface font-medium cursor-pointer hover:bg-surface-container/60 rounded-lg transition-colors w-full text-left"
-            >
-              <ChevronDown
-                className={cn(
-                  'w-4 h-4 text-on-surface-variant transition-transform duration-200 shrink-0',
-                  !isTablesGroupExpanded && '-rotate-90'
-                )}
-                strokeWidth={1.75}
-              />
-              <span className="font-medium text-[13px]">Tables</span>
-              <span className="ml-auto text-[10px] text-outline font-mono">{totalTables}</span>
-            </button>
+        {databases.map((database) => {
+          const dbSchemas = schemasByDatabase[database] ?? [];
+          const isDbLoaded = Boolean(schemasByDatabase[database]);
+          const isDbActive = database === activeDatabase;
+          const isDbExpanded = expandedDatabases[database] ?? isDbActive;
+          const isDbLoading = loadingDatabases[database] ?? false;
 
-            {isTablesGroupExpanded && (
-              <div className="tree-children ml-3 pl-3 border-l border-outline-variant/30 flex flex-col gap-1 mt-1">
-                {schemas.map((schema) => {
-                  const tables = schema.tables.filter((table) => {
-                    if (normalizedSearch.length === 0) {
-                      return true;
-                    }
-                    return (
-                      table.name.toLowerCase().includes(normalizedSearch) ||
-                      table.columns.some((column) =>
-                        column.name.toLowerCase().includes(normalizedSearch)
-                      )
-                    );
-                  });
-
-                  if (tables.length === 0) {
-                    return null;
-                  }
-
-                  const isSchemaExpanded = expandedSchemas[schema.name] ?? true;
-
-                  return (
-                    <div key={schema.name} className="tree-node flex flex-col">
-                      <button
-                        type="button"
-                        onClick={() => toggleSchema(schema.name)}
-                        className="tree-header flex items-center gap-1.5 py-1 px-1.5 text-on-surface font-medium cursor-pointer hover:bg-surface-container/60 rounded-lg transition-colors w-full text-left"
-                      >
-                        <ChevronDown
-                          className={cn(
-                            'w-4 h-4 text-on-surface-variant transition-transform duration-200 shrink-0',
-                            !isSchemaExpanded && '-rotate-90'
-                          )}
-                          strokeWidth={1.75}
-                        />
-                        <span className="text-[13px]">{schema.name}</span>
-                        <span className="ml-auto text-[10px] text-outline font-mono">
-                          {tables.length}
-                        </span>
-                      </button>
-
-                      {isSchemaExpanded && (
-                        <div className="tree-children ml-3 pl-3 border-l border-outline-variant/30 flex flex-col gap-0.5 mt-0.5">
-                          {tables.map((table) => {
-                            const tableName = `${table.schema}.${table.name}`;
-                            const isTableExpanded = expandedTables[tableName] ?? false;
-                            const visibleColumns =
-                              normalizedSearch.length > 0 &&
-                              !table.name.toLowerCase().includes(normalizedSearch)
-                                ? table.columns.filter((column) =>
-                                    column.name.toLowerCase().includes(normalizedSearch)
-                                  )
-                                : table.columns;
-
-                            return (
-                              <div key={tableName} className="tree-node flex flex-col">
-                                <div
-                                  className={cn(
-                                    'tree-item flex items-center gap-1 rounded-lg transition-colors',
-                                    activeTableName === tableName
-                                      ? 'bg-surface-container-high/90 text-white'
-                                      : 'text-on-surface-variant hover:bg-surface-container/60'
-                                  )}
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleTable(tableName)}
-                                    aria-label={`Expandir columnas de ${tableName}`}
-                                    className="p-1 shrink-0"
-                                  >
-                                    <ChevronDown
-                                      className={cn(
-                                        'w-3.5 h-3.5 text-on-surface-variant transition-transform duration-200',
-                                        !isTableExpanded && '-rotate-90'
-                                      )}
-                                      strokeWidth={1.75}
-                                    />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpenTable(tableName)}
-                                    onContextMenu={(event) => openContextMenu(event, tableName)}
-                                    title={tableName}
-                                    className="flex items-center gap-2 py-1 pr-2 flex-1 min-w-0 text-left"
-                                    data-table={tableName}
-                                    data-type="table"
-                                  >
-                                    <TableIcon
-                                      className={cn(
-                                        'w-[15px] h-[15px] shrink-0',
-                                        table.is_view ? 'text-secondary' : 'text-tertiary'
-                                      )}
-                                      strokeWidth={1.75}
-                                    />
-                                    <span className="text-[12.5px] font-mono truncate">
-                                      {table.name}
-                                    </span>
-                                    {activeTableName === tableName && (
-                                      <span className="ml-auto text-[9px] text-outline font-mono shrink-0">
-                                        abierta
-                                      </span>
-                                    )}
-                                  </button>
-                                </div>
-
-                                {isTableExpanded && (
-                                  <div className="tree-children ml-4 pl-3 border-l border-outline-variant/30 flex flex-col gap-0.5 mt-0.5 mb-1">
-                                    {visibleColumns.length === 0 && (
-                                      <span className="px-2 py-0.5 text-[11px] text-outline">
-                                        Sin columnas
-                                      </span>
-                                    )}
-                                    {visibleColumns.map((column) => (
-                                      <div
-                                        key={column.name}
-                                        className="tree-item flex items-center gap-2 py-0.5 px-2 rounded-lg text-on-surface-variant"
-                                        data-type="column"
-                                        title={`${column.name} ${column.data_type}${
-                                          column.is_nullable ? ' NULL' : ' NOT NULL'
-                                        }`}
-                                      >
-                                        <ColumnGlyph column={column} />
-                                        <span className="text-[12px] font-mono truncate">
-                                          {column.name}
-                                        </span>
-                                        <span className="ml-auto text-[10px] text-outline font-mono shrink-0">
-                                          {column.data_type}
-                                        </span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {!isLoading && !error && totalRoutines > 0 && (
-          <div className="tree-node flex flex-col">
-            <button
-              type="button"
-              onClick={() => setIsRoutinesGroupExpanded((current) => !current)}
-              className="tree-header flex items-center gap-1.5 py-1 px-2 text-on-surface font-medium cursor-pointer hover:bg-surface-container/60 rounded-lg transition-colors w-full text-left"
-            >
-              <ChevronDown
-                className={cn(
-                  'w-4 h-4 text-on-surface-variant transition-transform duration-200 shrink-0',
-                  !isRoutinesGroupExpanded && '-rotate-90'
-                )}
-                strokeWidth={1.75}
-              />
-              <span className="font-medium text-[13px] truncate">Procedimientos Almacenados</span>
-              <span className="ml-auto text-[10px] text-outline font-mono">{totalRoutines}</span>
-            </button>
-
-            {isRoutinesGroupExpanded && (
-              <div className="tree-children ml-3 pl-3 border-l border-outline-variant/30 flex flex-col gap-0.5 mt-1">
-                {schemas.flatMap((schema) =>
-                  schema.routines
-                    .filter(
-                      (routine) =>
-                        isStoredProcedure(routine.routine_type) &&
-                        (normalizedSearch.length === 0 ||
-                          routine.name.toLowerCase().includes(normalizedSearch))
-                    )
-                    .map((routine) => (
-                      <div
-                        key={`${schema.name}.${routine.name}`}
-                        className="tree-item flex items-center gap-2 py-1 px-2 rounded-lg text-on-surface-variant hover:bg-surface-container/60 hover:text-on-surface cursor-pointer transition-colors select-none"
-                        role="button"
-                        tabIndex={0}
-                        title={`${routine.schema}.${routine.name} · ${routine.routine_type}`}
-                        data-routine={`${routine.schema}.${routine.name}`}
-                        onContextMenu={(event) =>
-                          openContextMenu(event, '', `${routine.schema}.${routine.name}`)
-                        }
-                        onClick={() => {
-                          void openRoutineCode(routine);
-                        }}
-                      >
-                        <Code2 className="w-[14px] h-[14px] text-secondary shrink-0" strokeWidth={1.75} />
-                        <span className="text-[12px] font-mono truncate">{routine.name}</span>
-                      </div>
-                    ))
-                )}
-              </div>
-            )}
-          </div>
-        )}
+          return (
+            <DatabaseTreeNode
+              key={database}
+              database={database}
+              schemas={dbSchemas}
+              isActive={isDbActive}
+              isExpanded={isDbExpanded}
+              isLoaded={isDbLoaded}
+              isLoading={isDbLoading}
+              error={databaseErrors[database] || null}
+              normalizedSearch={normalizedSearch}
+              activeTableName={activeTableName}
+              expandedSchemas={expandedSchemas}
+              expandedTables={expandedTables}
+              isRoutinesExpanded={isRoutinesGroupExpanded}
+              onToggle={() => {
+                const nextExpanded = !isDbExpanded;
+                setExpandedDatabases((current) => ({ ...current, [database]: nextExpanded }));
+                if (nextExpanded && !isDbLoaded && !isDbLoading && activeConnection) {
+                  void loadDatabaseSchema(activeConnection, database);
+                }
+              }}
+              onRetry={() => {
+                if (activeConnection) {
+                  void loadDatabaseSchema(activeConnection, database);
+                }
+              }}
+              onToggleSchema={toggleSchema}
+              onToggleTable={toggleTable}
+              onToggleRoutines={() => setIsRoutinesGroupExpanded((current) => !current)}
+              onOpenTable={(tableName) => {
+                switchDatabase(database);
+                onOpenTable(tableName);
+              }}
+              onOpenRoutine={(routine) => {
+                switchDatabase(database);
+                void openRoutineCode(routine);
+              }}
+              onContextMenu={(event, tableName, routineName) => {
+                switchDatabase(database);
+                openContextMenu(event, tableName, routineName);
+              }}
+            />
+          );
+        })}
       </nav>
           </>
         ) : (

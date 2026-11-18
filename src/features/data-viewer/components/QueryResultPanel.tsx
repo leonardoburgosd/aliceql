@@ -1,4 +1,10 @@
-import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent, type DragEvent } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { ChevronDown, X, Columns } from 'lucide-react';
 import { cn } from '../../../utils/cn';
 import { extractTableName } from '../../../utils/sqlParser';
@@ -166,6 +172,8 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
   const [draggedTabIndex, setDraggedTabIndex] = useState<number | null>(null);
   const [dropZone, setDropZone] = useState<'left' | 'right' | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const suppressTabClickRef = useRef(false);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
 
   const MIN_HEIGHT = 150;
@@ -242,61 +250,90 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
     document.addEventListener('mouseup', handleMouseUp);
   };
 
-  const handleDragStart = (e: DragEvent<HTMLButtonElement>, index: number) => {
-    setDraggedTabIndex(index);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', index.toString());
-  };
+  const applySplit = (zone: 'left' | 'right', index: number) => {
+    const otherIndex = results.findIndex((_, candidate) => candidate !== index);
+    const fallback = index === 0 ? 1 : 0;
 
-  const handleDragEnd = () => {
-    setDraggedTabIndex(null);
-    setDropZone(null);
-  };
+    setIsSplitView(true);
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>, zone: 'left' | 'right') => {
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = 'move';
-    if (dropZone !== zone) {
-      setDropZone(zone);
+    if (zone === 'left') {
+      setLeftPanelIndex(index);
+      setRightPanelIndex(otherIndex >= 0 ? otherIndex : fallback);
+    } else {
+      setRightPanelIndex(index);
+      setLeftPanelIndex(otherIndex >= 0 ? otherIndex : fallback);
     }
   };
 
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    // Solo limpiar si realmente salimos del drop zone
-    const relatedTarget = e.relatedTarget as HTMLElement;
-    if (!relatedTarget || !e.currentTarget.contains(relatedTarget)) {
-      setDropZone(null);
-    }
-  };
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>, zone: 'left' | 'right') => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    if (draggedTabIndex === null) {
+  /**
+   * Arrastre de pestañas con eventos de puntero: el drag & drop HTML no es
+   * fiable dentro del webview de Tauri, así que se rastrea el puntero y se
+   * resuelve el panel destino por la mitad del área de resultados.
+   */
+  const handleTabPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, index: number) => {
+    if (results.length < 2 || event.button !== 0) {
       return;
     }
 
-    // Activar split view
-    setIsSplitView(true);
-    
-    if (zone === 'left') {
-      setLeftPanelIndex(draggedTabIndex);
-      // Asegurarnos de que el panel derecho tenga un índice diferente
-      const rightIndex = draggedTabIndex === 0 ? 1 : 0;
-      setRightPanelIndex(rightIndex);
-    } else {
-      setRightPanelIndex(draggedTabIndex);
-      // Asegurarnos de que el panel izquierdo tenga un índice diferente
-      const leftIndex = draggedTabIndex === 0 ? 1 : 0;
-      setLeftPanelIndex(leftIndex);
-    }
-    
-    setDraggedTabIndex(null);
-    setDropZone(null);
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let isDragging = false;
+
+    const resolveZone = (clientX: number): 'left' | 'right' | null => {
+      const rect = contentRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0) {
+        return null;
+      }
+      if (clientX < rect.left || clientX > rect.right) {
+        return null;
+      }
+      return clientX < rect.left + rect.width / 2 ? 'left' : 'right';
+    };
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      if (!isDragging) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) {
+          return;
+        }
+        isDragging = true;
+        setDraggedTabIndex(index);
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'grabbing';
+      }
+
+      setDropZone(resolveZone(moveEvent.clientX));
+    };
+
+    const cleanup = () => {
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('pointercancel', onPointerUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    };
+
+    const onPointerUp = (upEvent: PointerEvent) => {
+      cleanup();
+
+      if (!isDragging) {
+        return;
+      }
+
+      // El navegador emite un click después del arrastre: se descarta.
+      suppressTabClickRef.current = true;
+
+      const zone = resolveZone(upEvent.clientX);
+      if (zone) {
+        applySplit(zone, index);
+      }
+
+      setDraggedTabIndex(null);
+      setDropZone(null);
+    };
+
+    document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('pointerup', onPointerUp);
+    document.addEventListener('pointercancel', onPointerUp);
   };
 
   const handleCloseSplitView = () => {
@@ -364,10 +401,12 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
                 <button
                   key={index}
                   type="button"
-                  draggable={results.length >= 2}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragEnd={handleDragEnd}
+                  onPointerDown={(event) => handleTabPointerDown(event, index)}
                   onClick={() => {
+                    if (suppressTabClickRef.current) {
+                      suppressTabClickRef.current = false;
+                      return;
+                    }
                     if (!isSplitView) {
                       setActiveTabIndex(index);
                     }
@@ -470,14 +509,14 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
       {status === 'success' && activeResult && (
         <>
           {isSplitView && results.length >= 2 ? (
-            <div className="flex flex-1 min-h-0 overflow-hidden divide-x divide-outline-variant/20 relative">
+            <div
+              ref={contentRef}
+              className="flex flex-1 min-h-0 overflow-hidden divide-x divide-outline-variant/20 relative"
+            >
               {/* Drop zones overlay cuando se está arrastrando */}
               {draggedTabIndex !== null && (
                 <>
                   <div
-                    onDragOver={(e) => handleDragOver(e, 'left')}
-                    onDragLeave={(e) => handleDragLeave(e)}
-                    onDrop={(e) => handleDrop(e, 'left')}
                     className={cn(
                       'absolute left-0 top-0 bottom-0 w-1/2 z-10 pointer-events-auto transition-all',
                       dropZone === 'left' 
@@ -497,9 +536,6 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
                     </div>
                   </div>
                   <div
-                    onDragOver={(e) => handleDragOver(e, 'right')}
-                    onDragLeave={(e) => handleDragLeave(e)}
-                    onDrop={(e) => handleDrop(e, 'right')}
                     className={cn(
                       'absolute right-0 top-0 bottom-0 w-1/2 z-10 pointer-events-auto transition-all',
                       dropZone === 'right' 
@@ -552,14 +588,11 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
               </div>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 relative overflow-hidden">
+            <div ref={contentRef} className="flex-1 min-h-0 relative overflow-hidden">
               {/* Drop zones overlay cuando se está arrastrando en vista simple */}
               {draggedTabIndex !== null && results.length >= 2 && (
                 <>
                   <div
-                    onDragOver={(e) => handleDragOver(e, 'left')}
-                    onDragLeave={(e) => handleDragLeave(e)}
-                    onDrop={(e) => handleDrop(e, 'left')}
                     className={cn(
                       'absolute left-0 top-0 bottom-0 w-1/2 z-10 pointer-events-auto transition-all',
                       dropZone === 'left' 
@@ -579,9 +612,6 @@ export function QueryResultPanel({ feedback, className }: QueryResultPanelProps)
                     </div>
                   </div>
                   <div
-                    onDragOver={(e) => handleDragOver(e, 'right')}
-                    onDragLeave={(e) => handleDragLeave(e)}
-                    onDrop={(e) => handleDrop(e, 'right')}
                     className={cn(
                       'absolute right-0 top-0 bottom-0 w-1/2 z-10 pointer-events-auto transition-all',
                       dropZone === 'right' 

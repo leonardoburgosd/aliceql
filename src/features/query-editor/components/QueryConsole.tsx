@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Play } from 'lucide-react';
+import { Loader2, Play, Sparkles } from 'lucide-react';
+import { AiQueryPrompt, AiSettingsDialog } from '../../ai';
 import type { SqlEditorHandle } from '../sql/sqlMonaco';
 import type { EditorStatus } from '../../../stores/useEditorStore';
 import { resolveSqlDialect } from '../sql/dialects';
@@ -34,6 +35,8 @@ export function QueryConsole({
   const onExecuteRef = useRef(onExecute);
   const onStatusChangeRef = useRef(onStatusChange);
   const [isReady, setIsReady] = useState(false);
+  const [isAiOpen, setIsAiOpen] = useState(false);
+  const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
 
   // Actualizar el catálogo de esquemas cuando cambie
   useEffect(() => {
@@ -130,12 +133,33 @@ export function QueryConsole({
               <Play className="w-[18px] h-[18px]" strokeWidth={1.75} />
             )}
           </button>
+
+          <button
+            type="button"
+            aria-label="Consulta con IA"
+            title="Generar SQL con IA"
+            onClick={() => setIsAiOpen((current) => !current)}
+            className="text-primary hover:text-primary-container transition-colors"
+          >
+            <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.75} />
+          </button>
         </div>
       </div>
+
+      <AiQueryPrompt
+        isOpen={isAiOpen}
+        engine={engine}
+        currentQuery={value}
+        onClose={() => setIsAiOpen(false)}
+        onGenerated={(sql) => onChange(sql)}
+        onOpenSettings={() => setIsAiSettingsOpen(true)}
+      />
 
       <div className="flex-1 min-h-0 rounded-xl border border-outline-variant/30 bg-surface-container-low/70 overflow-hidden">
         <div ref={containerRef} className="h-full w-full" />
       </div>
+
+      <AiSettingsDialog isOpen={isAiSettingsOpen} onClose={() => setIsAiSettingsOpen(false)} />
     </div>
   );
 }

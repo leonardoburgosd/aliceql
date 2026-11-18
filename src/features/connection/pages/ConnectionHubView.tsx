@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { AlertCircle, Database, Minus, Plus, X } from 'lucide-react';
+import { AlertCircle, Database, Minus, Plus, Settings, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import brandIcon from '../../../assets/icon.svg';
+import { AiSettingsDialog } from '../../ai';
 import { useAppStore } from '../../../stores/useAppStore';
 import { windowService } from '../../../services/platform/windowService';
 import { useSchemaStore } from '../../schema-explorer/stores/useSchemaStore';
@@ -24,6 +25,7 @@ export function ConnectionHubView() {
   const resetWorkspace = useWorkspaceStore((state) => state.resetWorkspace);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
 
@@ -141,6 +143,15 @@ export function ConnectionHubView() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => setIsAiSettingsOpen(true)}
+                    aria-label="Ajustes de IA"
+                    title="Ajustes de IA"
+                    className="h-9 w-9 rounded-hub-xl bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center justify-center border border-outline-variant/30"
+                  >
+                    <Settings className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setIsDialogOpen(true)}
                     aria-label="Nueva conexión"
                     className="h-9 px-4 rounded-hub-xl bg-primary text-on-primary font-display text-body-sm hover:bg-primary-container transition-colors flex items-center gap-1.5 shadow-sm"
@@ -213,6 +224,8 @@ export function ConnectionHubView() {
         onClose={() => setIsDialogOpen(false)}
         onSave={handleSaveConnection}
       />
+
+      <AiSettingsDialog isOpen={isAiSettingsOpen} onClose={() => setIsAiSettingsOpen(false)} />
     </div>
   );
 }
