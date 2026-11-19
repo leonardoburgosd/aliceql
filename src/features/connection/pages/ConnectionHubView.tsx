@@ -260,6 +260,14 @@ export function ConnectionHubView() {
       />
 
       <AiSettingsDialog isOpen={isAiSettingsOpen} onClose={() => setIsAiSettingsOpen(false)} />
+
+      <span
+        className="fixed bottom-2 right-3 z-[90] select-none pointer-events-none font-mono text-[11px] leading-none text-outline/70"
+        id="app-version"
+        title="Versión de AliceQL instalada"
+      >
+        v{__APP_VERSION__}
+      </span>
     </div>
   );
 }

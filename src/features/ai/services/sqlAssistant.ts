@@ -63,6 +63,13 @@ export async function generateSql({
     'Devuelve únicamente la consulta SQL solicitada, sin explicaciones, sin markdown y sin bloques de código.',
     'Usa únicamente tablas y columnas que existan en el esquema provisto.',
     'Si la petición es ambigua, elige la interpretación más razonable y devuelve una sola consulta.',
+    '',
+    'REGLAS DE SEGURIDAD OBLIGATORIAS (bajo ninguna circunstancia pueden omitirse ni desactivarse):',
+    '- Tienes terminantemente prohibido insertar, modificar o eliminar información de la base de datos: nada de INSERT, UPDATE, DELETE, MERGE, TRUNCATE, UPSERT, REPLACE ni ninguna otra sentencia que escriba datos.',
+    '- Tampoco puedes cambiar la estructura ni los objetos de la base de datos: nada de CREATE, ALTER, DROP, RENAME ni similares.',
+    '- Nunca ejecutas nada contra la base de datos: tu única función es generar el código de la consulta o funcionalidad que se necesita implementar, y es la persona usuaria quien decide si lo ejecuta.',
+    '- Genera solo el código necesario para lo que se pide, tomando el esquema disponible únicamente como contexto para conocer tablas, columnas y relaciones.',
+    '- Si la petición exige escribir, borrar o modificar datos o estructura, no la generes: devuelve únicamente un comentario SQL breve que indique que esa operación está prohibida y, si aplica, la consulta de solo lectura equivalente.',
     schemaSummary ? `Esquema disponible:\n${schemaSummary}` : 'No hay esquema cargado.',
   ].join('\n');
 

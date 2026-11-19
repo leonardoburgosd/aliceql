@@ -29,6 +29,13 @@ interface DragState {
   offsetY: number;
 }
 
+interface NodeRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface PanState {
   pointerId: number;
   startX: number;
@@ -200,7 +207,8 @@ function getRelationshipsFromForeignKeys(
     const table = tableIndex.get(tableName);
     if (!table) return;
 
-    table.foreign_keys.forEach((fk) => {
+    // Las vistas (o esquemas cacheados antiguos) pueden no traer claves foráneas.
+    (table.foreign_keys ?? []).forEach((fk) => {
       // Construir el nombre completo de la tabla referenciada
       const referencedTableName = `${fk.referenced_table_schema}.${fk.referenced_table_name}`;
       
@@ -217,6 +225,65 @@ function getRelationshipsFromForeignKeys(
   });
 
   return relationships;
+}
+
+const EDGE_CURVE_MIN = 28;
+const EDGE_CURVE_MAX = 120;
+const EDGE_CURVE_RATIO = 0.42;
+
+function rectCenter(rect: NodeRect): NodePosition {
+  return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+}
+
+/**
+ * Traza la curva de una relación usando los lados que se miran entre sí.
+ * Así la flecha sale y entra perpendicular a cada nodo (no se cruza con las
+ * tarjetas ni queda torcida) aunque las tablas estén en diagonal o superpuestas.
+ */
+function relationshipPath(from: NodeRect, to: NodeRect): string {
+  const fromCenter = rectCenter(from);
+  const toCenter = rectCenter(to);
+  const dx = toCenter.x - fromCenter.x;
+  const dy = toCenter.y - fromCenter.y;
+
+  // Auto-relación (FK a la misma tabla): lazada por la derecha del nodo.
+  if (Math.abs(dx) < 2 && Math.abs(dy) < 2) {
+    const loopX = from.x + from.width + 32;
+    const topY = from.y + from.height * 0.32;
+    const bottomY = from.y + from.height * 0.68;
+
+    return `M ${from.x + from.width} ${topY} C ${loopX} ${topY} ${loopX} ${bottomY} ${
+      from.x + from.width
+    } ${bottomY}`;
+  }
+
+  // Se prefieren los lados horizontales salvo que la separación vertical domine.
+  const horizontal = Math.abs(dx) >= Math.abs(dy) * 0.75;
+  const forward = horizontal ? dx >= 0 : dy >= 0;
+
+  const start = horizontal
+    ? { x: forward ? from.x + from.width : from.x, y: fromCenter.y }
+    : { x: fromCenter.x, y: forward ? from.y + from.height : from.y };
+  const end = horizontal
+    ? { x: forward ? to.x : to.x + to.width, y: toCenter.y }
+    : { x: toCenter.x, y: forward ? to.y : to.y + to.height };
+
+  // Dirección de salida del nodo origen.
+  const normalX = horizontal ? (forward ? 1 : -1) : 0;
+  const normalY = horizontal ? 0 : forward ? 1 : -1;
+
+  const distance = Math.hypot(end.x - start.x, end.y - start.y);
+  const curve = Math.min(Math.max(distance * EDGE_CURVE_RATIO, EDGE_CURVE_MIN), EDGE_CURVE_MAX);
+
+  const startX = start.x;
+  const startY = start.y;
+  // La punta del marcador queda justo sobre el borde del nodo destino.
+  const endX = end.x;
+  const endY = end.y;
+
+  return `M ${startX} ${startY} C ${startX + normalX * curve} ${startY + normalY * curve} ${
+    endX - normalX * curve
+  } ${endY - normalY * curve} ${endX} ${endY}`;
 }
 
 export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps) {
@@ -665,16 +732,19 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
               }}
             >
               <defs>
+                {/* userSpaceOnUse mantiene el tamaño de la punta aunque cambie
+                    el grosor del trazo al resaltar la relación. */}
                 <marker
                   id="arrowhead"
-                  markerWidth="10"
-                  markerHeight="10"
+                  viewBox="0 0 10 10"
+                  markerWidth="8"
+                  markerHeight="8"
                   refX="9"
-                  refY="3"
+                  refY="5"
                   orient="auto"
-                  markerUnits="strokeWidth"
+                  markerUnits="userSpaceOnUse"
                 >
-                  <path d="M0,0 L0,6 L9,3 z" fill="#8083ff" />
+                  <path d="M 1 1 L 9 5 L 1 9 Z" fill="#8083ff" />
                 </marker>
               </defs>
               
@@ -692,20 +762,20 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                 const fromBounds = getBounds(rel.from, fromIndex, fromTable);
                 const toBounds = getBounds(rel.to, toIndex, toTable);
                 
-                // Punto de salida: centro-derecha del nodo origen
-                const x1 = fromBounds.x + NODE_WIDTH - worldBounds.minX + CANVAS_PADDING;
-                const y1 = fromBounds.y + fromBounds.height / 2 - worldBounds.minY + CANVAS_PADDING;
-                
-                // Punto de llegada: centro-izquierda del nodo destino
-                const x2 = toBounds.x - worldBounds.minX + CANVAS_PADDING;
-                const y2 = toBounds.y + toBounds.height / 2 - worldBounds.minY + CANVAS_PADDING;
-                
-                // Crear una curva bezier suave
-                const controlOffset = Math.abs(x2 - x1) * 0.5;
-                const cx1 = x1 + controlOffset;
-                const cx2 = x2 - controlOffset;
-                
-                const pathD = `M ${x1},${y1} C ${cx1},${y1} ${cx2},${y2} ${x2},${y2}`;
+                const fromRect: NodeRect = {
+                  x: fromBounds.x - worldBounds.minX + CANVAS_PADDING,
+                  y: fromBounds.y - worldBounds.minY + CANVAS_PADDING,
+                  width: NODE_WIDTH,
+                  height: fromBounds.height,
+                };
+                const toRect: NodeRect = {
+                  x: toBounds.x - worldBounds.minX + CANVAS_PADDING,
+                  y: toBounds.y - worldBounds.minY + CANVAS_PADDING,
+                  width: NODE_WIDTH,
+                  height: toBounds.height,
+                };
+
+                const pathD = relationshipPath(fromRect, toRect);
                 const key = relationshipKey(rel);
                 const isActive = activeRelationship === key;
                 
@@ -733,7 +803,7 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                       opacity={isActive ? 1 : 0.6}
                       strokeDasharray={isActive ? '7 6' : undefined}
                       markerEnd="url(#arrowhead)"
-                      className="transition-all duration-150"
+                      className="transition-[opacity,stroke-width] duration-150"
                       pointerEvents="none"
                     />
                   </g>
@@ -764,9 +834,15 @@ export function ErdView({ tableNames, onViewTable, onEditTables }: ErdViewProps)
                     highlightedTables.has(tableName) &&
                       'border-primary/80 ring-1 ring-primary/50 shadow-[0_0_26px_rgba(128,131,255,0.32)]'
                   )}
+                  // Se mueve con transform (no left/top) para no forzar layout en cada
+                  // frame del arrastre; las flechas dependen de las mismas coordenadas.
                   style={{
-                    left: bounds.x - worldBounds.minX + CANVAS_PADDING,
-                    top: bounds.y - worldBounds.minY + CANVAS_PADDING,
+                    left: 0,
+                    top: 0,
+                    transform: `translate3d(${bounds.x - worldBounds.minX + CANVAS_PADDING}px, ${
+                      bounds.y - worldBounds.minY + CANVAS_PADDING
+                    }px, 0)`,
+                    willChange: draggingName === tableName ? 'transform' : undefined,
                   }}
                   onPointerDown={(event) => {
                     setFocusedName(tableName);
