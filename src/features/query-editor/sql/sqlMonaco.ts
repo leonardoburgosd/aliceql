@@ -77,6 +77,8 @@ export interface SqlEditorHandle {
   getValue(): string;
   getSelectedText(): string;
   setValue(value: string): void;
+  /** Marca con el icono de IA las líneas indicadas (1-based). */
+  setAiMarkedLines(lines: readonly number[]): void;
   layout(): void;
   focus(): void;
   getStatus(): EditorStatus;
@@ -579,7 +581,7 @@ export function createSqlEditor(container: HTMLElement, options: SqlEditorOption
     fontLigatures: false,
     lineNumbersMinChars: 2,
     lineDecorationsWidth: 12,
-    glyphMargin: false,
+    glyphMargin: true,
     folding: false,
     minimap: { enabled: false },
     padding: { top: 14, bottom: 14 },
@@ -635,6 +637,26 @@ export function createSqlEditor(container: HTMLElement, options: SqlEditorOption
   const cursorSubscription = editor.onDidChangeCursorPosition(reportStatus);
   const modelOptionsSubscription = model.onDidChangeOptions(reportStatus);
 
+  // Colección propia: sobrevive a los cambios de contenido sin ids obsoletos.
+  const aiDecorations = editor.createDecorationsCollection();
+  let aiMarkedLines: readonly number[] = [];
+
+  const applyAiMarks = () => {
+    const lineCount = model.getLineCount();
+    aiDecorations.set(
+      [...new Set(aiMarkedLines)]
+        .filter((line) => Number.isInteger(line) && line >= 1 && line <= lineCount)
+        .map((line) => ({
+          range: new monaco.Range(line, 1, line, 1),
+          options: {
+            isWholeLine: false,
+            glyphMarginClassName: 'aliceql-ai-glyph',
+            glyphMarginHoverMessage: { value: 'Consulta generada con IA' },
+          },
+        }))
+    );
+  };
+
   const executeAction = editor.addAction({
     id: 'aliceql.execute-query',
     label: 'Ejecutar consulta',
@@ -655,14 +677,23 @@ export function createSqlEditor(container: HTMLElement, options: SqlEditorOption
     },
     setValue: (value: string) => {
       if (model.getValue() !== value) {
+        // Reemplazar todo el contenido invalida las decoraciones: se limpian
+        // antes para no dejar iconos de IA en líneas que ya no lo son.
+        aiDecorations.clear();
         model.setValue(value);
+        applyAiMarks();
       }
+    },
+    setAiMarkedLines: (lines: readonly number[]) => {
+      aiMarkedLines = lines;
+      applyAiMarks();
     },
     layout: () => editor.layout(),
     focus: () => editor.focus(),
     getStatus: () => buildStatus(),
     dispose: () => {
       disposed = true;
+      aiDecorations.clear();
       executeAction.dispose();
       changeSubscription.dispose();
       cursorSubscription.dispose();

@@ -191,6 +191,15 @@
   background-size: 20px 20px;
 }
 
+/* Icono de IA en el margen del editor para consultas generadas */
+.aliceql-ai-glyph {
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238083ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.9 4.9 4.9 1.9-4.9 1.9L12 16.6l-1.9-4.9L5.2 9.8l4.9-1.9z'/%3E%3Cpath d='M18.5 15.5l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+  opacity: 0.95;
+}
+
 /* Desktop density scaling */
 @media (min-width: 2560px) {
   html {

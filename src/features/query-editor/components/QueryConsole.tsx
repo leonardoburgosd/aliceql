@@ -16,6 +16,8 @@ interface QueryConsoleProps {
   onChange: (value: string) => void;
   onExecute?: (getSelectedText: () => string) => void;
   onStatusChange?: (status: EditorStatus) => void;
+  /** Se dispara cuando la IA reemplaza la consulta de la pestaña. */
+  onAiGenerated?: () => void;
   /** Esquema de una base concreta para el autocompletado de esta pestaña. */
   schemasOverride?: SchemaInfo[];
 }
@@ -28,6 +30,7 @@ export function QueryConsole({
   onChange,
   onExecute,
   onStatusChange,
+  onAiGenerated,
   schemasOverride,
 }: QueryConsoleProps) {
   const dialect = resolveSqlDialect(engine);
@@ -39,6 +42,8 @@ export function QueryConsole({
   const onChangeRef = useRef(onChange);
   const onExecuteRef = useRef(onExecute);
   const onStatusChangeRef = useRef(onStatusChange);
+  const onAiGeneratedRef = useRef(onAiGenerated);
+  const [aiLines, setAiLines] = useState<number[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
@@ -58,6 +63,7 @@ export function QueryConsole({
     onChangeRef.current = onChange;
     onExecuteRef.current = onExecute;
     onStatusChangeRef.current = onStatusChange;
+    onAiGeneratedRef.current = onAiGenerated;
   });
 
   useEffect(() => {
@@ -104,6 +110,12 @@ export function QueryConsole({
       handle.setValue(value);
     }
   }, [value]);
+
+  // El icono de IA vive en el margen de cada línea generada; se reaplica
+  // porque reemplazar el contenido del editor borra las decoraciones.
+  useEffect(() => {
+    handleRef.current?.setAiMarkedLines(aiLines);
+  }, [aiLines, value, isReady]);
 
   // F5 ejecuta la consulta de la pestaña activa en lugar de recargar la ventana.
   useEffect(() => {
@@ -192,7 +204,15 @@ export function QueryConsole({
         engine={engine}
         currentQuery={value}
         onClose={() => setIsAiOpen(false)}
-        onGenerated={(sql) => onChange(sql)}
+        onGenerated={(sql) => {
+          // El contenido y sus marcas se aplican juntos, sin esperar al re-render.
+          const lines = sql.split('\n').map((_, index) => index + 1);
+          handleRef.current?.setValue(sql);
+          handleRef.current?.setAiMarkedLines(lines);
+          onChange(sql);
+          setAiLines(lines);
+          onAiGeneratedRef.current?.();
+        }}
         onOpenSettings={() => setIsAiSettingsOpen(true)}
       />
 

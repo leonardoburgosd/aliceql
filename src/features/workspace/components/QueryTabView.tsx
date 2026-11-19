@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { AiExecutionWarningDialog } from '../../ai';
 import { useAppStore } from '../../../stores/useAppStore';
 import { useEditorStore } from '../../../stores/useEditorStore';
 import { QueryConsole } from '../../query-editor';
@@ -6,6 +7,7 @@ import { QueryResultPanel, useSqlExecution } from '../../data-viewer';
 import { useSchemaStore } from '../../schema-explorer';
 import { useWorkspaceStore, type WorkspaceTab } from '../stores/useWorkspaceStore';
 import { splitSqlStatements } from '../../../utils/sqlParser';
+import { isModifyingSql } from '../../../utils/sqlSafety';
 
 interface QueryTabViewProps {
   tab: WorkspaceTab;
@@ -14,6 +16,7 @@ interface QueryTabViewProps {
 
 export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
   const updateTabQuery = useWorkspaceStore((state) => state.updateTabQuery);
+  const setTabAiGenerated = useWorkspaceStore((state) => state.setTabAiGenerated);
   const setQueryExecutionStatus = useWorkspaceStore((state) => state.setQueryExecutionStatus);
   const setEditorStatus = useEditorStore((state) => state.setStatus);
   const clearEditorStatus = useEditorStore((state) => state.clearStatus);
@@ -27,6 +30,8 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
   );
 
   const query = tab.query ?? '';
+  const isAiGenerated = tab.aiGenerated === true;
+  const [pendingStatements, setPendingStatements] = useState<string[] | null>(null);
 
   // Limpiar la información del editor cuando se cierra la pestaña.
   useEffect(() => () => clearEditorStatus(tab.id), [tab.id, clearEditorStatus]);
@@ -51,6 +56,13 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
     
     // Dividir en múltiples sentencias SQL
     const statements = splitSqlStatements(sqlToExecute);
+
+    // Código de IA que modifica la base: primero se pide confirmación explícita.
+    if (isAiGenerated && isModifyingSql(statements.join('\n'))) {
+      setPendingStatements(statements);
+      return;
+    }
+
     void run(statements);
   };
 
@@ -68,6 +80,7 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
           onChange={(nextQuery) => updateTabQuery(tab.id, nextQuery)}
           onExecute={handleExecute}
           onStatusChange={(status) => setEditorStatus(tab.id, status)}
+          onAiGenerated={() => setTabAiGenerated(tab.id, true)}
         />
       </div>
 
@@ -76,6 +89,18 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
           <QueryResultPanel feedback={feedback} />
         </div>
       )}
+
+      <AiExecutionWarningDialog
+        isOpen={pendingStatements !== null}
+        onAccept={() => {
+          const statements = pendingStatements;
+          setPendingStatements(null);
+          if (statements) {
+            void run(statements);
+          }
+        }}
+        onCancel={() => setPendingStatements(null)}
+      />
     </div>
   );
 }

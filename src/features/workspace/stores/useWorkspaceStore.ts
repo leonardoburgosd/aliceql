@@ -13,6 +13,8 @@ export interface WorkspaceTab {
   query?: string;
   /** Base de datos contra la que se ejecuta la consulta (y su autocompletado). */
   readonly database?: string;
+  /** La consulta actual fue generada por la IA (se advierte al ejecutar cambios). */
+  aiGenerated?: boolean;
 }
 
 export interface QueryExecutionStatus {
@@ -54,6 +56,7 @@ interface WorkspaceState {
   closeTab: (id: string) => void;
   setActiveTab: (id: string) => void;
   updateTabQuery: (id: string, query: string) => void;
+  setTabAiGenerated: (id: string, aiGenerated: boolean) => void;
   syncQueryDialect: (databaseEngine: string) => void;
   setQueryExecutionStatus: (status: QueryExecutionStatus | null) => void;
 }
@@ -337,6 +340,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   updateTabQuery: (id, query) => {
     set((state) => ({
       tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, query } : tab)),
+    }));
+  },
+
+  setTabAiGenerated: (id, aiGenerated) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, aiGenerated } : tab)),
     }));
   },
 
