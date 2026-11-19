@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { databaseService } from '../../../services/platform/databaseService';
 import { useConnectionStore } from '../../connection/stores/useConnectionStore';
 import type { QueryResultWithMeta } from '../../../types/database';
@@ -21,12 +21,21 @@ const INITIAL_FEEDBACK: ExecutionFeedback = {
   executionTimeMs: null,
 };
 
+export interface SqlExecutionOptions {
+  /** Fuerza la base de datos de la conexión para ejecutar (pestañas ligadas a una base). */
+  readonly database?: string;
+}
+
 /**
  * Ejecuta una o varias sentencias contra la conexión activa y expone
  * los resultados listos para renderizar con QueryResultPanel.
  */
-export function useSqlExecution() {
+export function useSqlExecution({ database }: SqlExecutionOptions = {}) {
   const activeConnection = useConnectionStore((state) => state.activeConnection);
+  const connection = useMemo(
+    () => (activeConnection && database ? { ...activeConnection, database } : activeConnection),
+    [activeConnection, database]
+  );
   const [feedback, setFeedback] = useState<ExecutionFeedback>(INITIAL_FEEDBACK);
 
   const run = useCallback(
@@ -39,7 +48,7 @@ export function useSqlExecution() {
         return false;
       }
 
-      if (!activeConnection) {
+      if (!connection) {
         setFeedback({
           status: 'error',
           error: 'No hay una conexión activa para ejecutar la sentencia.',
@@ -58,7 +67,7 @@ export function useSqlExecution() {
 
         for (let i = 0; i < statements.length; i++) {
           const statement = statements[i];
-          const result = await databaseService.executeQuery(activeConnection, statement);
+          const result = await databaseService.executeQuery(connection, statement);
           elapsed += result.execution_time_ms ?? 0;
 
           // Solo agregar a results si es un SELECT (tiene columnas)
@@ -90,7 +99,7 @@ export function useSqlExecution() {
         return false;
       }
     },
-    [activeConnection]
+    [connection]
   );
 
   const reset = useCallback(() => setFeedback(INITIAL_FEEDBACK), []);

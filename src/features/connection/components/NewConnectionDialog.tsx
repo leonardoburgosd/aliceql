@@ -1,6 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle, Database, Loader2, RefreshCw, Save, Server, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle,
+  Database,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Save,
+  Server,
+  X,
+} from 'lucide-react';
 import { cn } from '../../../utils/cn';
+import {
+  parseConnectionString,
+  type ParsedConnectionString,
+} from '../../../utils/connectionString';
 import { databaseService } from '../../../services/platform/databaseService';
 import type { ConnectionConfig, DatabaseType } from '../../../types/database';
 
@@ -14,6 +28,8 @@ interface NewConnectionDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (connection: ConnectionConfig) => void;
+  /** Conexión existente que se va a editar. Si es null, el formulario crea una nueva. */
+  connection?: ConnectionConfig | null;
 }
 
 const INPUT_BASE =
@@ -26,24 +42,36 @@ function slugify(value: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
-export function NewConnectionDialog({ isOpen, onClose, onSave }: NewConnectionDialogProps) {
-  const [engine, setEngine] = useState<DatabaseType>('postgres');
-  const [name, setName] = useState('');
-  const [host, setHost] = useState('localhost');
-  const [port, setPort] = useState('5432');
-  const [database, setDatabase] = useState('');
-  const [user, setUser] = useState('');
-  const [password, setPassword] = useState('');
-  const [ssl, setSsl] = useState(false);
-  const [trustServerCertificate, setTrustServerCertificate] = useState(true);
+export function NewConnectionDialog({
+  isOpen,
+  onClose,
+  onSave,
+  connection = null,
+}: NewConnectionDialogProps) {
+  const isEditing = connection !== null;
+  const [engine, setEngine] = useState<DatabaseType>(connection?.db_type ?? 'postgres');
+  const [name, setName] = useState(connection?.name ?? '');
+  const [host, setHost] = useState(connection?.host ?? 'localhost');
+  const [port, setPort] = useState(String(connection?.port ?? 5432));
+  const [database, setDatabase] = useState(connection?.database ?? '');
+  const [user, setUser] = useState(connection?.user ?? '');
+  const [password, setPassword] = useState(connection?.password ?? '');
+  const [ssl, setSsl] = useState(connection?.ssl ?? false);
+  const [trustServerCertificate, setTrustServerCertificate] = useState(
+    connection?.trust_server_certificate ?? true
+  );
   const [testState, setTestState] = useState<TestState>({ status: 'idle' });
+  const [inputMode, setInputMode] = useState<'form' | 'string'>('form');
+  const [connectionString, setConnectionString] = useState('');
+  const [stringError, setStringError] = useState<string | null>(null);
+  const [detected, setDetected] = useState<ParsedConnectionString | null>(null);
 
   if (!isOpen) {
     return null;
   }
 
   const buildConfig = (): ConnectionConfig => ({
-    id: `conn-${slugify(name) || 'conexion'}-${Date.now()}`,
+    id: connection?.id ?? `conn-${slugify(name) || 'conexion'}-${Date.now()}`,
     name: name.trim(),
     db_type: engine,
     host: host.trim(),
@@ -54,6 +82,48 @@ export function NewConnectionDialog({ isOpen, onClose, onSave }: NewConnectionDi
     ssl,
     trust_server_certificate: trustServerCertificate,
   });
+
+  const handleConnectionStringChange = (value: string) => {
+    setConnectionString(value);
+
+    if (!value.trim()) {
+      setDetected(null);
+      setStringError(null);
+      return;
+    }
+
+    const parsed = parseConnectionString(value);
+
+    if (parsed.ok) {
+      setDetected(parsed.connection);
+      setStringError(null);
+    } else {
+      setDetected(null);
+      setStringError(parsed.error);
+    }
+  };
+
+  const applyParsedConnection = () => {
+    if (!detected) {
+      return;
+    }
+
+    setEngine(detected.db_type);
+    setPort(String(detected.port));
+    setHost(detected.host);
+    setDatabase(detected.database);
+    setUser(detected.user);
+    setPassword(detected.password);
+    setSsl(detected.ssl);
+    setTrustServerCertificate(detected.trust_server_certificate);
+
+    if (!name.trim()) {
+      setName(detected.database);
+    }
+
+    setTestState({ status: 'idle' });
+    setInputMode('form');
+  };
 
   const selectEngine = (nextEngine: DatabaseType) => {
     setEngine(nextEngine);
@@ -100,6 +170,12 @@ export function NewConnectionDialog({ isOpen, onClose, onSave }: NewConnectionDi
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (isEditing) {
+      onSave(buildConfig());
+      return;
+    }
+
     onSave({ ...buildConfig(), id: `conn-${slugify(name)}-${Date.now()}` });
     resetForm();
   };
@@ -112,7 +188,7 @@ export function NewConnectionDialog({ isOpen, onClose, onSave }: NewConnectionDi
       <div className="w-full max-w-lg bg-surface-container-low rounded-hub-xl p-6 shadow-xl flex flex-col gap-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3">
           <h2 className="font-display text-headline-lg font-semibold text-on-surface tracking-tight">
-            Nueva Conexión
+            {isEditing ? 'Editar Conexión' : 'Nueva Conexión'}
           </h2>
           <button
             type="button"
@@ -125,6 +201,96 @@ export function NewConnectionDialog({ isOpen, onClose, onSave }: NewConnectionDi
         </div>
 
         <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+          {!isEditing && (
+            <div className="grid grid-cols-2 gap-2" id="connection-input-mode">
+              <button
+                type="button"
+                onClick={() => setInputMode('form')}
+                className={cn(
+                  'px-3 py-2 rounded-hub-xl font-display text-label-md transition-colors',
+                  inputMode === 'form'
+                    ? 'bg-surface-container text-on-surface font-medium'
+                    : 'bg-surface-container-lowest text-outline'
+                )}
+                id="btn-input-mode-form"
+              >
+                Formulario
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('string')}
+                className={cn(
+                  'px-3 py-2 rounded-hub-xl font-display text-label-md transition-colors flex items-center justify-center gap-1.5',
+                  inputMode === 'string'
+                    ? 'bg-surface-container text-on-surface font-medium'
+                    : 'bg-surface-container-lowest text-outline'
+                )}
+                id="btn-input-mode-string"
+              >
+                <Link2 className="w-[16px] h-[16px]" strokeWidth={1.75} />
+                <span>Cadena de conexión</span>
+              </button>
+            </div>
+          )}
+
+          {inputMode === 'string' && !isEditing && (
+            <div className="flex flex-col gap-3" id="connection-string-panel">
+              <textarea
+                value={connectionString}
+                onChange={(event) => handleConnectionStringChange(event.target.value)}
+                rows={4}
+                placeholder="postgresql://usuario:clave@localhost:5432/basedatos"
+                className="w-full px-4 py-3 rounded-hub-xl bg-surface-container-lowest text-on-surface placeholder:text-outline outline-none border border-transparent focus:bg-surface-container focus:border-outline-variant/40 transition-colors font-mono text-code-sm resize-y"
+                id="connection-string-input"
+              />
+
+              {detected ? (
+                <div
+                  className="flex flex-col gap-1.5 px-3 py-2 rounded-hub-lg bg-surface-container font-mono text-code-sm"
+                  id="connection-string-result"
+                >
+                  <div className="flex items-center gap-2 text-primary">
+                    <CheckCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                    <span>
+                      Detectado: {detected.db_type === 'postgres' ? 'PostgreSQL' : 'SQL Server'}
+                    </span>
+                  </div>
+                  <span className="text-on-surface-variant break-all">
+                    {detected.user ? `${detected.user}@` : ''}
+                    {detected.host}:{detected.port}/{detected.database}
+                  </span>
+                </div>
+              ) : stringError ? (
+                <div
+                  className="flex items-start gap-2 px-3 py-2 rounded-hub-lg bg-surface-container text-error font-mono text-code-sm"
+                  id="connection-string-error"
+                >
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.75} />
+                  <span className="break-words">{stringError}</span>
+                </div>
+              ) : (
+                <p className="text-code-sm text-outline font-mono">
+                  Acepta URI (postgresql://…, sqlserver://…), JDBC y pares clave=valor
+                  (Server=host;Database=db;User Id=sa;Password=clave).
+                </p>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={applyParsedConnection}
+                  disabled={!detected}
+                  className="h-9 px-4 rounded-hub-xl bg-primary text-on-primary font-display text-body-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-1.5 font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  id="btn-use-connection-string"
+                >
+                  <Link2 className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                  <span>Usar esta conexión</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={cn('flex flex-col gap-4', inputMode === 'string' && 'hidden')}>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -282,8 +448,9 @@ export function NewConnectionDialog({ isOpen, onClose, onSave }: NewConnectionDi
               className="h-9 px-4 rounded-hub-xl bg-primary text-on-primary font-display text-body-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-1.5 font-medium shadow-sm"
             >
               <Save className="w-[18px] h-[18px]" strokeWidth={1.75} />
-              <span>Guardar</span>
+              <span>{isEditing ? 'Guardar cambios' : 'Guardar'}</span>
             </button>
+          </div>
           </div>
         </form>
       </div>

@@ -99,6 +99,7 @@ export function DatabaseTreeNode({
       <button
         type="button"
         onClick={onToggle}
+        onContextMenu={(event) => onContextMenu(event, '')}
         className={cn(
           'tree-header flex items-center gap-1.5 py-1 px-2 font-medium cursor-pointer rounded-lg transition-colors w-full text-left',
           isActive
@@ -106,6 +107,7 @@ export function DatabaseTreeNode({
             : 'text-on-surface hover:bg-surface-container/60'
         )}
         title={`Base de datos ${database}`}
+        data-database={database}
       >
         <ChevronDown
           className={cn(
@@ -177,7 +179,9 @@ export function DatabaseTreeNode({
                   <button
                     type="button"
                     onClick={() => onToggleSchema(schemaKey)}
+                    onContextMenu={(event) => onContextMenu(event, '')}
                     className="tree-header flex items-center gap-1.5 py-1 px-1.5 text-on-surface font-medium cursor-pointer hover:bg-surface-container/60 rounded-lg transition-colors w-full text-left"
+                    data-schema={schemaKey}
                   >
                     <ChevronDown
                       className={cn(
@@ -214,6 +218,7 @@ export function DatabaseTreeNode({
                                   ? 'bg-surface-container-high/90 text-white'
                                   : 'text-on-surface-variant hover:bg-surface-container/60'
                               )}
+                              onContextMenu={(event) => onContextMenu(event, tableName)}
                             >
                               <button
                                 type="button"
@@ -232,7 +237,6 @@ export function DatabaseTreeNode({
                               <button
                                 type="button"
                                 onClick={() => onOpenTable(tableName)}
-                                onContextMenu={(event) => onContextMenu(event, tableName)}
                                 title={tableName}
                                 className="flex items-center gap-2 py-1 pr-2 flex-1 min-w-0 text-left"
                                 data-table={tableName}

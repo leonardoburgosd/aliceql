@@ -1,6 +1,7 @@
 import {
   Database,
   Loader2,
+  Pencil,
   Server,
   Terminal,
   Trash2,
@@ -24,6 +25,7 @@ interface ConnectionHubCardProps {
   isConnecting: boolean;
   isLoadingSchema?: boolean;
   onOpen: (connection: ConnectionConfig) => void;
+  onEdit: (connection: ConnectionConfig) => void;
   onDelete: (connection: ConnectionConfig) => void;
 }
 
@@ -32,6 +34,7 @@ export function ConnectionHubCard({
   isConnecting,
   isLoadingSchema = false,
   onOpen,
+  onEdit,
   onDelete,
 }: ConnectionHubCardProps) {
   const isPostgres = connection.db_type === 'postgres';
@@ -109,6 +112,18 @@ export function ConnectionHubCard({
               ? 'Conectando…' 
               : 'Conectar'}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onEdit(connection)}
+          disabled={isConnecting}
+          className="h-8 w-8 rounded-hub-pill bg-transparent hover:bg-surface-container text-outline hover:text-on-surface flex items-center justify-center shrink-0 transition-colors disabled:opacity-50 disabled:cursor-wait"
+          title="Editar conexión"
+          aria-label={`Editar ${connection.name}`}
+          data-action="edit-connection"
+        >
+          <Pencil className="w-4 h-4" strokeWidth={1.75} />
         </button>
 
         <button

@@ -1,3 +1,4 @@
+import type { Event } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 
@@ -43,7 +44,7 @@ export async function openErdInNewWindow({ tables, title = 'Diagrama ERD' }: Erd
 
   await new Promise<void>((resolve, reject) => {
     void webview.once('tauri://created', () => resolve());
-    void webview.once('tauri://error', (event) => {
+    void webview.once<Event<unknown>>('tauri://error', (event) => {
       const payload = event.payload;
       reject(new Error(typeof payload === 'string' ? payload : 'No se pudo abrir la ventana del diagrama.'));
     });

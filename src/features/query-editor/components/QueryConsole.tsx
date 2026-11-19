@@ -6,6 +6,7 @@ import type { EditorStatus } from '../../../stores/useEditorStore';
 import { resolveSqlDialect } from '../sql/dialects';
 import { useSchemaStore } from '../../schema-explorer/stores/useSchemaStore';
 import { updateSchemaCatalog } from '../sql/sqlMonaco';
+import type { SchemaInfo } from '../../../types/database';
 
 interface QueryConsoleProps {
   value: string;
@@ -15,6 +16,8 @@ interface QueryConsoleProps {
   onChange: (value: string) => void;
   onExecute?: (getSelectedText: () => string) => void;
   onStatusChange?: (status: EditorStatus) => void;
+  /** Esquema de una base concreta para el autocompletado de esta pestaña. */
+  schemasOverride?: SchemaInfo[];
 }
 
 export function QueryConsole({
@@ -25,9 +28,11 @@ export function QueryConsole({
   onChange,
   onExecute,
   onStatusChange,
+  schemasOverride,
 }: QueryConsoleProps) {
   const dialect = resolveSqlDialect(engine);
-  const schemas = useSchemaStore((state) => state.schemas);
+  const storeSchemas = useSchemaStore((state) => state.schemas);
+  const schemas = schemasOverride ?? storeSchemas;
   const containerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<SqlEditorHandle | null>(null);
   const valueRef = useRef(value);
@@ -38,10 +43,15 @@ export function QueryConsole({
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
 
-  // Actualizar el catálogo de esquemas cuando cambie
+  // El catálogo de autocompletado es global: solo lo actualiza la pestaña visible
+  // para que cada consulta use el esquema de su propia base de datos.
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
     updateSchemaCatalog(schemas);
-  }, [schemas]);
+  }, [schemas, isActive]);
 
   useEffect(() => {
     valueRef.current = value;
@@ -95,6 +105,37 @@ export function QueryConsole({
     }
   }, [value]);
 
+  // F5 ejecuta la consulta de la pestaña activa en lugar de recargar la ventana.
+  useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'F5' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (event.repeat || isRunning) {
+        return;
+      }
+
+      const handle = handleRef.current;
+
+      if (!handle) {
+        return;
+      }
+
+      onExecuteRef.current?.(() => handle.getSelectedText() ?? '');
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isActive, isRunning]);
+
   useEffect(() => {
     if (!isActive) {
       return;
@@ -119,7 +160,7 @@ export function QueryConsole({
           <button
             type="button"
             aria-label="Ejecutar"
-            title="CTRL+ENTER"
+            title="CTRL+ENTER o F5"
             onClick={() => {
               const getSelectedText = () => handleRef.current?.getSelectedText() ?? '';
               onExecuteRef.current?.(getSelectedText);

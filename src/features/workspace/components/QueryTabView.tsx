@@ -3,6 +3,7 @@ import { useAppStore } from '../../../stores/useAppStore';
 import { useEditorStore } from '../../../stores/useEditorStore';
 import { QueryConsole } from '../../query-editor';
 import { QueryResultPanel, useSqlExecution } from '../../data-viewer';
+import { useSchemaStore } from '../../schema-explorer';
 import { useWorkspaceStore, type WorkspaceTab } from '../stores/useWorkspaceStore';
 import { splitSqlStatements } from '../../../utils/sqlParser';
 
@@ -17,7 +18,13 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
   const setEditorStatus = useEditorStore((state) => state.setStatus);
   const clearEditorStatus = useEditorStore((state) => state.clearStatus);
   const databaseEngine = useAppStore((state) => state.databaseEngine);
-  const { feedback, isRunning, run } = useSqlExecution();
+  const tabDatabase = tab.database;
+  const databaseSchemas = useSchemaStore((state) =>
+    tabDatabase ? state.schemasByDatabase[tabDatabase] : undefined
+  );
+  const { feedback, isRunning, run } = useSqlExecution(
+    tabDatabase ? { database: tabDatabase } : undefined
+  );
 
   const query = tab.query ?? '';
 
@@ -57,6 +64,7 @@ export function QueryTabView({ tab, isActive }: QueryTabViewProps) {
           engine={databaseEngine}
           isActive={isActive}
           isRunning={isRunning}
+          schemasOverride={tabDatabase ? databaseSchemas ?? [] : undefined}
           onChange={(nextQuery) => updateTabQuery(tab.id, nextQuery)}
           onExecute={handleExecute}
           onStatusChange={(status) => setEditorStatus(tab.id, status)}

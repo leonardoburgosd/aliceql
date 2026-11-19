@@ -38,18 +38,23 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
   },
 
   saveConnection: (conn: ConnectionConfig) => {
-    const { connections } = get();
-    let updated: ConnectionConfig[];
-
-    if (connections.some((c) => c.id === conn.id)) {
-      updated = connections.map((c) => (c.id === conn.id ? conn : c));
-    } else {
-      updated = [...connections, conn];
-    }
+    const { connections, activeConnection } = get();
+    const isExisting = connections.some((c) => c.id === conn.id);
+    const updated = isExisting
+      ? connections.map((c) => (c.id === conn.id ? conn : c))
+      : [...connections, conn];
 
     storageService.saveConnections(updated);
-    storageService.setActiveConnectionId(conn.id);
-    set({ connections: updated, activeConnection: conn });
+
+    // Al editar una conexión que no es la activa, no se cambia la sesión actual;
+    // al editarla activa se refresca el objeto, y al crear una nueva pasa a activa.
+    const nextActive = isExisting && activeConnection?.id !== conn.id ? activeConnection : conn;
+
+    if (nextActive) {
+      storageService.setActiveConnectionId(nextActive.id);
+    }
+
+    set({ connections: updated, activeConnection: nextActive });
   },
 
   deleteConnection: (id: string) => {

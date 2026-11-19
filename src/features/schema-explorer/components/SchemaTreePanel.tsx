@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   Braces,
+  Check,
   ChevronLeft,
   Code2,
+  Database,
   Loader2,
   Menu,
   Network,
@@ -32,6 +34,7 @@ interface ContextMenuState {
   y: number;
   tableName: string;
   routineName: string;
+  databaseName: string;
 }
 
 export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: SchemaTreePanelProps) {
@@ -48,6 +51,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
   const selectDatabase = useSchemaStore((state) => state.selectDatabase);
   const activeConnection = useConnectionStore((state) => state.activeConnection);
   const selectConnection = useConnectionStore((state) => state.selectConnection);
+  const saveConnection = useConnectionStore((state) => state.saveConnection);
   const openErdDiagram = useWorkspaceStore((state) => state.openErdDiagram);
   const openFields = useWorkspaceStore((state) => state.openFields);
   const openSqlTab = useWorkspaceStore((state) => state.openSqlTab);
@@ -68,6 +72,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
     y: 0,
     tableName: '',
     routineName: '',
+    databaseName: '',
   });
   const contextMenuRef = useRef<HTMLDivElement>(null);
   
@@ -173,10 +178,22 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
     }));
   };
 
-  const openContextMenu = (event: ReactMouseEvent, tableName: string, routineName = '') => {
+  const openContextMenu = (
+    event: ReactMouseEvent,
+    tableName: string,
+    routineName = '',
+    databaseName = ''
+  ) => {
     event.preventDefault();
     event.stopPropagation();
-    setContextMenu({ visible: true, x: event.clientX, y: event.clientY, tableName, routineName });
+    setContextMenu({
+      visible: true,
+      x: event.clientX,
+      y: event.clientY,
+      tableName,
+      routineName,
+      databaseName,
+    });
   };
 
   /**
@@ -275,6 +292,50 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
     if (activeConnection && database !== activeConnection.database) {
       selectConnection({ ...activeConnection, database });
       selectDatabase(database);
+    }
+  };
+
+  /**
+   * «Establecer aquí»: deja la base seleccionada como destino de las consultas
+   * nuevas (la conexión activa pasa a apuntar a esa base).
+   */
+  const handleSetDatabaseHere = () => {
+    const database = contextMenu.databaseName;
+    setContextMenu((current) => ({ ...current, visible: false }));
+
+    if (!database || !activeConnection) {
+      return;
+    }
+
+    selectDatabase(database);
+
+    if (database !== activeConnection.database) {
+      // Se guarda en la conexión para que la elección sobreviva al reinicio.
+      saveConnection({ ...activeConnection, database });
+    }
+
+    if (!schemasByDatabase[database]) {
+      void loadDatabaseSchema({ ...activeConnection, database }, database);
+    }
+  };
+
+  /**
+   * «Consultar»: abre una pestaña de consulta ligada a esa base de datos.
+   * Sus sentencias y su autocompletado usan esa base, sin cambiar la sesión
+   * ni el resto de pestañas.
+   */
+  const handleQueryDatabase = () => {
+    const database = contextMenu.databaseName;
+    setContextMenu((current) => ({ ...current, visible: false }));
+
+    if (!database) {
+      return;
+    }
+
+    openSqlTab(`Consulta · ${database}`, '', { database });
+
+    if (!schemasByDatabase[database] && activeConnection) {
+      void loadDatabaseSchema({ ...activeConnection, database }, database);
     }
   };
 
@@ -398,8 +459,7 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
                 void openRoutineCode(routine);
               }}
               onContextMenu={(event, tableName, routineName) => {
-                switchDatabase(database);
-                openContextMenu(event, tableName, routineName);
+                openContextMenu(event, tableName, routineName, database);
               }}
             />
           );
@@ -488,6 +548,41 @@ export function SchemaTreePanel({ activeTableName, onOpenTable, onOpenErd }: Sch
               <div className="my-1 h-px bg-outline-variant/30" />
             </>
           )}
+          {contextMenu.routineName === '' && contextMenu.tableName === '' && contextMenu.databaseName !== '' && (
+            <>
+              <button
+                type="button"
+                onClick={handleSetDatabaseHere}
+                disabled={contextMenu.databaseName === activeConnection?.database}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-surface-bright text-left transition-colors disabled:opacity-60 disabled:cursor-default disabled:hover:bg-transparent"
+                id="btn-set-database-here"
+                data-database={contextMenu.databaseName}
+              >
+                {contextMenu.databaseName === activeConnection?.database ? (
+                  <Check className="w-[14px] h-[14px] text-primary" strokeWidth={1.75} />
+                ) : (
+                  <Database className="w-[14px] h-[14px] text-secondary" strokeWidth={1.75} />
+                )}
+                <span>
+                  {contextMenu.databaseName === activeConnection?.database
+                    ? 'Base de datos activa'
+                    : 'Establecer aquí'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleQueryDatabase}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-surface-bright text-left transition-colors"
+                id="btn-query-database"
+                data-database={contextMenu.databaseName}
+              >
+                <Code2 className="w-[14px] h-[14px] text-tertiary" strokeWidth={1.75} />
+                <span>Consultar</span>
+              </button>
+              <div className="my-1 h-px bg-outline-variant/30" />
+            </>
+          )}
+
           {contextMenu.routineName === '' && (
             <button
               type="button"

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertCircle, Database, Minus, Plus, Settings, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import brandIcon from '../../../assets/icon.svg';
@@ -25,9 +25,11 @@ export function ConnectionHubView() {
   const resetWorkspace = useWorkspaceStore((state) => state.resetWorkspace);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingConnection, setEditingConnection] = useState<ConnectionConfig | null>(null);
   const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const connectingRef = useRef(false);
 
   const handleMinimize = async () => {
     try {
@@ -46,12 +48,24 @@ export function ConnectionHubView() {
   };
 
   const handleOpenConnection = async (connection: ConnectionConfig) => {
+    // Evita que dos tarjetas lancen lecturas de esquema en paralelo.
+    if (connectingRef.current) {
+      return;
+    }
+
+    connectingRef.current = true;
     setConnectionError(null);
     setConnectingId(connection.id);
     selectConnection(connection);
 
-    const isAuthorized = await fetchSchema(connection);
-    setConnectingId(null);
+    let isAuthorized = false;
+
+    try {
+      isAuthorized = await fetchSchema(connection);
+    } finally {
+      connectingRef.current = false;
+      setConnectingId(null);
+    }
 
     if (!isAuthorized) {
       setConnectionError(
@@ -69,6 +83,23 @@ export function ConnectionHubView() {
   const handleSaveConnection = (connection: ConnectionConfig) => {
     saveConnection(connection);
     setIsDialogOpen(false);
+    setEditingConnection(null);
+  };
+
+  const handleNewConnection = () => {
+    setEditingConnection(null);
+    setIsDialogOpen(true);
+  };
+
+  const handleEditConnection = (connection: ConnectionConfig) => {
+    setConnectionError(null);
+    setEditingConnection(connection);
+    setIsDialogOpen(true);
+  };
+
+  const handleCloseDialog = () => {
+    setIsDialogOpen(false);
+    setEditingConnection(null);
   };
 
   const handleDeleteConnection = (connection: ConnectionConfig) => {
@@ -152,7 +183,7 @@ export function ConnectionHubView() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsDialogOpen(true)}
+                    onClick={handleNewConnection}
                     aria-label="Nueva conexión"
                     className="h-9 px-4 rounded-hub-xl bg-primary text-on-primary font-display text-body-sm hover:bg-primary-container transition-colors flex items-center gap-1.5 shadow-sm"
                   >
@@ -188,7 +219,7 @@ export function ConnectionHubView() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setIsDialogOpen(true)}
+                    onClick={handleNewConnection}
                     className="h-9 px-4 rounded-hub-xl bg-primary text-on-primary font-display text-body-sm hover:bg-primary-container transition-colors flex items-center gap-1.5 shadow-sm"
                   >
                     <Plus className="w-[18px] h-[18px]" strokeWidth={2} />
@@ -205,8 +236,9 @@ export function ConnectionHubView() {
                       key={connection.id}
                       connection={connection}
                       isConnecting={connectingId === connection.id}
-                      isLoadingSchema={isLoadingSchema}
+                      isLoadingSchema={isLoadingSchema && connectingId === connection.id}
                       onOpen={handleOpenConnection}
+                      onEdit={handleEditConnection}
                       onDelete={handleDeleteConnection}
                     />
                   ))}
@@ -220,8 +252,10 @@ export function ConnectionHubView() {
       </main>
 
       <NewConnectionDialog
+        key={editingConnection?.id ?? 'new-connection'}
         isOpen={isDialogOpen}
-        onClose={() => setIsDialogOpen(false)}
+        connection={editingConnection}
+        onClose={handleCloseDialog}
         onSave={handleSaveConnection}
       />
 

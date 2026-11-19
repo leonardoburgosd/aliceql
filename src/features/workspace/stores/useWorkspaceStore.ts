@@ -11,6 +11,8 @@ export interface WorkspaceTab {
   readonly filePath?: string;
   readonly tableNames?: string[];
   query?: string;
+  /** Base de datos contra la que se ejecuta la consulta (y su autocompletado). */
+  readonly database?: string;
 }
 
 export interface QueryExecutionStatus {
@@ -45,7 +47,7 @@ interface WorkspaceState {
   openErdDiagram: (tableNames: string[]) => string;
   setErdTables: (id: string, tableNames: string[]) => void;
   openFile: (fileName: string) => void;
-  openSqlTab: (title: string, query: string) => string;
+  openSqlTab: (title: string, query: string, options?: { database?: string }) => string;
   openSqlFileTab: (path: string, name: string, content: string) => string;
   updateTabFilePath: (id: string, path: string, name: string) => void;
   addQuery: () => string;
@@ -228,8 +230,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set((state) => ({ tabs: [...state.tabs, newTab], activeTabId: newTab.id }));
   },
 
-  openSqlTab: (title, query) => {
-    const existing = get().tabs.find((tab) => tab.kind === 'query' && tab.title === title);
+  openSqlTab: (title, query, options) => {
+    const database = options?.database;
+    const existing = get().tabs.find(
+      (tab) => tab.kind === 'query' && tab.title === title && tab.database === database
+    );
 
     if (existing) {
       set({ activeTabId: existing.id });
@@ -241,6 +246,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       kind: 'query',
       title,
       query,
+      ...(database ? { database } : {}),
     };
 
     set((state) => ({ tabs: [...state.tabs, newTab], activeTabId: newTab.id }));
