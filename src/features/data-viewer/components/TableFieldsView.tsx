@@ -15,6 +15,7 @@ import { cn } from '../../../utils/cn';
 import { useSchemaStore } from '../../schema-explorer/stores/useSchemaStore';
 import { useConnectionStore } from '../../connection/stores/useConnectionStore';
 import { QueryResultPanel } from './QueryResultPanel';
+import { SqlCodeBlock } from './SqlCodeBlock';
 import { useSqlExecution } from '../hooks/useSqlExecution';
 import { buildFieldsSql, splitTableName } from '../../../utils/sql';
 import {
@@ -50,7 +51,8 @@ export function TableFieldsView({ tableName }: TableFieldsViewProps) {
   const activeConnection = useConnectionStore((state) => state.activeConnection);
 
   const [drafts, setDrafts] = useState<ColumnDraft[]>([]);
-  const [showSql, setShowSql] = useState(false);
+  // El panel de SQL arranca visible cada vez que se abre la pestaña.
+  const [showSql, setShowSql] = useState(true);
   const [hasCopied, setHasCopied] = useState(false);
   const { feedback, isRunning, run, reset } = useSqlExecution();
 
@@ -426,12 +428,7 @@ export function TableFieldsView({ tableName }: TableFieldsViewProps) {
               </button>
             </div>
           </div>
-          <pre
-            className="p-3 overflow-auto font-mono text-[12px] leading-5 text-on-surface whitespace-pre"
-            id="fields-sql-code"
-          >
-            <code>{effectiveSql}</code>
-          </pre>
+          <SqlCodeBlock sql={effectiveSql} id="fields-sql-code" />
         </div>
       )}
 
