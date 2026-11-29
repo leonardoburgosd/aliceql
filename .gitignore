@@ -136,3 +136,8 @@ coverage/
 *.sln
 *.sw?
 .cache/
+
+.cloud-attachments
+.freebuff
+.vscode
+screenshots

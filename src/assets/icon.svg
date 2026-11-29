@@ -1,40 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="100%" height="auto">
-  <defs>
-    <!-- Gradiente morado para el símbolo central -->
-    <linearGradient id="purpleGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#9C27B0" />
-      <stop offset="100%" stop-color="#4A148C" />
-    </linearGradient>
-    
-    <!-- Sombra de la carta -->
-    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
-      <feDropShadow dx="2" dy="4" stdDeviation="4" flood-opacity="0.2" />
-    </filter>
-  </defs>
-
-  <!-- Fondo de la carta con borde y sombra -->
-  <rect x="5" y="5" width="190" height="290" rx="15" ry="15" fill="#ffffff" stroke="#9C27B0" stroke-width="2" filter="url(#dropShadow)" />
-  <rect x="12" y="12" width="176" height="276" rx="10" ry="10" fill="none" stroke="#F3E5F5" stroke-width="1.5" />
-
-  <!-- Símbolo de Pica Central (tamaño grande) -->
-  <g transform="translate(50, 100) scale(1)">
-    <path d="M 50 10 C 50 10 0 60 0 80 C 0 95 20 105 35 85 C 40 95 30 115 25 115 L 75 115 C 70 115 60 95 65 85 C 80 105 100 95 100 80 C 100 60 50 10 50 10 Z" fill="url(#purpleGradient)" />
-  </g>
-
-  <!-- Letra 'A' Superior Izquierda -->
-  <text x="20" y="38" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#4A148C">A</text>
-  <!-- Mini pica Superior Izquierda -->
-  <g transform="translate(17, 45) scale(0.22)">
-     <path d="M 50 10 C 50 10 0 60 0 80 C 0 95 20 105 35 85 C 40 95 30 115 25 115 L 75 115 C 70 115 60 95 65 85 C 80 105 100 95 100 80 C 100 60 50 10 50 10 Z" fill="#4A148C" />
-  </g>
-
-  <!-- Grupo Inferior Derecho (rotado 180 grados para efecto de naipe) -->
-  <g transform="translate(200, 300) rotate(180)">
-    <!-- Letra 'A' Inferior Derecha -->
-    <text x="20" y="38" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#4A148C">A</text>
-    <!-- Mini pica Inferior Derecha -->
-    <g transform="translate(17, 45) scale(0.22)">
-       <path d="M 50 10 C 50 10 0 60 0 80 C 0 95 20 105 35 85 C 40 95 30 115 25 115 L 75 115 C 70 115 60 95 65 85 C 80 105 100 95 100 80 C 100 60 50 10 50 10 Z" fill="#4A148C" />
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 230 230" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <g transform="matrix(1.117845,0,0,0.996,-27.064876,-9.422839)">
+        <path d="M177.866,10.942C205.892,10.942 228.645,36.479 228.645,67.932L228.645,181.913C228.645,213.366 205.892,238.903 177.866,238.903L76.31,238.903C48.285,238.903 25.532,213.366 25.532,181.913L25.532,67.932C25.532,36.479 48.285,10.942 76.31,10.942L177.866,10.942Z" style="fill:rgb(235,235,235);"/>
     </g>
-  </g>
+    <g transform="matrix(1,0,0,1,-13,-13)">
+        <path d="M128,24C128,24 212,98 212,148C212,182 182,198 156,186C146,181 141,174 141,174C141,196 153,216 172,230L84,230C103,216 115,196 115,174C115,174 110,181 100,186C74,198 44,182 44,148C44,98 128,24 128,24ZM128,102L152,126L128,150L104,126L128,102Z" style="fill:url(#_Linear1);"/>
+    </g>
+    <defs>
+        <linearGradient id="_Linear1" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(100.8,206,-206,100.8,77.6,24)"><stop offset="0" style="stop-color:rgb(168,85,247);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(88,28,135);stop-opacity:1"/></linearGradient>
+    </defs>
 </svg>
