@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Search, Table, X as XIcon, Minus, Square } from 'lucide-react';
+import { ArrowLeft, Search, Table, X as XIcon, Minus, Square, Server } from 'lucide-react';
 import { useSchemaStore } from '../../features/schema-explorer';
+import { useMcpStore } from '../../features/mcp';
+import { useAppStore } from '../../stores/useAppStore';
+import { cn } from '../../utils/cn';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { FileMenu } from './FileMenu';
 
@@ -11,6 +14,8 @@ interface AppHeaderProps {
 
 export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
   const schemas = useSchemaStore((state) => state.schemas);
+  const setMcpSettingsOpen = useAppStore((state) => state.setMcpSettingsOpen);
+  const mcpRunning = useMcpStore((state) => state.status?.running ?? false);
   const [searchValue, setSearchValue] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isClearVisible, setIsClearVisible] = useState(false);
@@ -106,6 +111,23 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
           </button>
         )}
         <FileMenu />
+        <button
+          type="button"
+          onClick={() => setMcpSettingsOpen(true)}
+          aria-label="Configurar servidor MCP"
+          title={mcpRunning ? 'Servidor MCP en ejecución' : 'Configurar servidor MCP'}
+          className="h-6 px-2 rounded text-[11px] font-medium flex items-center gap-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
+        >
+          <Server className="w-3.5 h-3.5" strokeWidth={1.75} />
+          <span>MCP</span>
+          <span
+            className={cn(
+              'w-1.5 h-1.5 rounded-full',
+              mcpRunning ? 'bg-primary' : 'bg-outline/50'
+            )}
+            aria-hidden="true"
+          />
+        </button>
       </div>
 
       {/* Barra de búsqueda centrada */}

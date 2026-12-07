@@ -17,6 +17,7 @@ interface AppLayoutState {
   editingConnection: ConnectionConfig | null;
   selectedTableForDetails: TableInfo | null;
   isRightPanelOpen: boolean;
+  isMcpSettingsOpen: boolean;
 
   // Actions
   enterWorkspace: (databaseEngine: string) => void;
@@ -32,6 +33,7 @@ interface AppLayoutState {
   goToListConnections: () => void;
   setSelectedTableForDetails: (table: TableInfo | null) => void;
   setIsRightPanelOpen: (open: boolean) => void;
+  setMcpSettingsOpen: (open: boolean) => void;
 }
 
 export const useAppStore = create<AppLayoutState>((set) => ({
@@ -46,6 +48,7 @@ export const useAppStore = create<AppLayoutState>((set) => ({
   editingConnection: null,
   selectedTableForDetails: null,
   isRightPanelOpen: false,
+  isMcpSettingsOpen: false,
 
   enterWorkspace: (databaseEngine) =>
     set({ screen: 'workspace', databaseEngine }),
@@ -68,4 +71,5 @@ export const useAppStore = create<AppLayoutState>((set) => ({
   setSelectedTableForDetails: (table) =>
     set({ selectedTableForDetails: table, isRightPanelOpen: !!table }),
   setIsRightPanelOpen: (isRightPanelOpen) => set({ isRightPanelOpen }),
+  setMcpSettingsOpen: (isMcpSettingsOpen) => set({ isMcpSettingsOpen }),
 }));

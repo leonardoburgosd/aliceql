@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, Database, Minus, Plus, Settings, X } from 'lucide-react';
+import { AlertCircle, Database, Minus, Plus, Server, Settings, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import brandIcon from '../../../assets/icon.svg';
 import { AiSettingsDialog } from '../../ai';
@@ -14,6 +14,7 @@ import type { ConnectionConfig } from '../../../types/database';
 
 export function ConnectionHubView() {
   const enterWorkspace = useAppStore((state) => state.enterWorkspace);
+  const setMcpSettingsOpen = useAppStore((state) => state.setMcpSettingsOpen);
   const connections = useConnectionStore((state) => state.connections);
   const saveConnection = useConnectionStore((state) => state.saveConnection);
   const deleteConnection = useConnectionStore((state) => state.deleteConnection);
@@ -172,6 +173,16 @@ export function ConnectionHubView() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMcpSettingsOpen(true)}
+                    aria-label="Configurar servidor MCP"
+                    title="Servidor MCP"
+                    className="h-9 px-3 rounded-hub-xl bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-1.5 border border-outline-variant/30 font-display text-body-sm"
+                  >
+                    <Server className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                    <span>Servidor MCP</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setIsAiSettingsOpen(true)}
