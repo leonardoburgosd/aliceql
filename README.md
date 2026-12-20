@@ -19,7 +19,48 @@ Instaladores listos para usar, incluidos en este repositorio:
 2. Ejecútalo y sigue el asistente. Requiere **WebView2** (ya incluido en Windows 11 y en Windows 10 actualizado).
 3. Abre **AliceQL** desde el menú Inicio.
 
-> Los instaladores corresponden a la versión **0.1.0**. Para regenerarlos: `npm run tauri build` (ver [Generar Instalador de Producción](#-generar-instalador-de-producción)).
+> Los instaladores corresponden a la versión **0.1.7**. Para regenerarlos: `npm run tauri build` (ver [Generar Instalador de Producción](#-generar-instalador-de-producción)).
+
+---
+
+## ⬇️ Descarga e Instalación (Linux)
+
+Instaladores listos para usar, incluidos en este repositorio (x86_64 / amd64):
+
+| Instalador | Descripción |
+| --- | --- |
+| **[AliceQL_0.1.7_amd64.deb](installers/AliceQL_0.1.7_amd64.deb)** | Paquete Debian/Ubuntu. Recomendado para Debian, Ubuntu y derivados. |
+| **[AliceQL_0.1.7_amd64.AppImage](installers/AliceQL_0.1.7_amd64.AppImage)** | Ejecutable portable. No requiere instalación. |
+| **[AliceQL-0.1.7-1.x86_64.rpm](installers/AliceQL-0.1.7-1.x86_64.rpm)** | Paquete RPM. Para Fedora, RHEL, openSUSE y derivados. |
+
+### Instalación
+
+**Debian / Ubuntu (.deb):**
+
+```bash
+sudo apt install ./installers/AliceQL_0.1.7_amd64.deb
+# o, si ya está descargado:
+sudo dpkg -i AliceQL_0.1.7_amd64.deb
+```
+
+**RPM (Fedora / RHEL / openSUSE):**
+
+```bash
+sudo rpm -i AliceQL-0.1.7-1.x86_64.rpm
+# o con dnf:
+sudo dnf install ./AliceQL-0.1.7-1.x86_64.rpm
+```
+
+**AppImage (portable):**
+
+```bash
+chmod +x AliceQL_0.1.7_amd64.AppImage
+./AliceQL_0.1.7_amd64.AppImage
+```
+
+> Requiere las librerías del sistema usadas por Tauri/WebKitGTK (por ejemplo `libwebkit2gtk-4.1`, `libgtk-3`). En la mayoría de distribuciones modernas ya están instaladas. Si falta alguna, el instalador `.deb` la declara como dependencia.
+
+> Los instaladores corresponden a la versión **0.1.7**. Para regenerarlos en Linux: `npm run tauri build` (ver [Generar Instalador de Producción](#-generar-instalador-de-producción)).
 
 ---
 

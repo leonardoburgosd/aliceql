@@ -126,6 +126,9 @@ coverage/
 # ===========================
 !installers/*.exe
 !installers/*.msi
+!installers/*.deb
+!installers/*.AppImage
+!installers/*.rpm
 
 # ===========================
 # Misc
