@@ -98,6 +98,8 @@ $RECYCLE.BIN/
 # ===========================
 src-tauri/target/
 src-tauri/gen/
+target-gnu/
+src-tauri/target-gnu/
 *.exe
 *.app
 *.dmg
@@ -122,13 +124,11 @@ coverage/
 *.lcov
 
 # ===========================
-# Installers (excepciones para descarga directa desde el repositorio)
+# Installers — se publican en GitHub Releases (spec 004),
+# no viven en el repo. Usa scripts/publish-release.*
 # ===========================
-!installers/*.exe
-!installers/*.msi
-!installers/*.deb
-!installers/*.AppImage
-!installers/*.rpm
+installers/
+latest.json
 
 # ===========================
 # Misc

@@ -3,11 +3,15 @@ import { ConnectionHubView, useConnectionStore } from '../features/connection';
 import { McpSettingsDialog, useMcpStore } from '../features/mcp';
 import { mcpService } from '../services/platform/mcpService';
 import { useAppStore } from '../stores/useAppStore';
+import { UpdateDialog } from '../components/layout/UpdateDialog';
+import { useAppUpdater } from './hooks/useAppUpdater';
 import { WorkspaceShell } from './layouts/WorkspaceShell';
 
 export function App() {
   const screen = useAppStore((state) => state.screen);
   const initializeConnections = useConnectionStore((state) => state.initializeConnections);
+
+  useAppUpdater();
 
   useEffect(() => {
     initializeConnections();
@@ -34,6 +38,7 @@ export function App() {
     <>
       {screen === 'connections' ? <ConnectionHubView /> : <WorkspaceShell />}
       <McpSettingsDialog />
+      <UpdateDialog />
     </>
   );
 }

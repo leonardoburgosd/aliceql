@@ -7,10 +7,14 @@ Referencia: `spec.md` de esta carpeta.
 Agregar el plugin oficial de actualización de Tauri 2 con
 GitHub Releases como única fuente. La app compara su versión
 con `latest.json` de la última release, y si hay una mayor,
-descarga el instalador firmado y lo instala tras confirmar.
+muestra un **icono de descarga en la barra superior** y
+permite descargar e instalar la actualización tras confirmar.
 
-No se implementa el mecanismo de publicación. Solo se deja
-preparada la app para consumir releases ya publicadas.
+La publicación también cambia: en lugar de subir binarios a
+`installers/` dentro del repo, se ejecuta
+`scripts/publish-release.ps1` (o `.sh`), que compila, genera
+`latest.json` y crea la release `vX.Y.Z` en GitHub con `gh`.
+`installers/` deja de versionarse.
 
 ## Decisión técnica
 
@@ -94,20 +98,46 @@ instala nada usable, porque un commit no es un instalador.
   existe, el aviso al iniciar y una entrada en el menú de
   ayuda alcanzan para esta versión.
 
-### Release en GitHub (proceso, no código)
+### Release en GitHub (script, no proceso manual)
 
 Por cada versión nueva:
 
 1. Subir la versión en `package.json`,
    `src-tauri/Cargo.toml` y `src-tauri/tauri.conf.json`.
-2. Compilar con `npm run tauri build` usando la clave
-   privada de actualización.
-3. Crear la release `vX.Y.Z` en GitHub.
-4. Subir el instalador, su archivo de firma y `latest.json`.
-5. Comprobar que el endpoint responde con la versión nueva.
+2. Ejecutar `scripts/publish-release.ps1` (Windows) o
+   `scripts/publish-release.sh` (Linux), que:
+   - valida que los tres archivos tengan la misma versión;
+   - comprueba `gh auth status`;
+   - compila con `npm run tauri build` y la clave privada de
+     actualización;
+   - recoge instaladores y `.sig` de
+     `src-tauri/target/release/bundle/`;
+   - genera `latest.json` (`windows-x86_64` y
+     `linux-x86_64` cuando existan sus artefactos);
+   - crea la release `vX.Y.Z` con `gh release create` y
+     sube todo;
+   - verifica el endpoint `latest.json`.
+3. El script no hace `git push` ni sube nada al repo.
 
-Este proceso se documenta en `docs/decisions/` como ADR al
-cerrar la spec. No se automatiza en esta versión.
+El flujo se documenta en `docs/decisions/` como ADR al
+cerrar la spec. `installers/` se agrega a `.gitignore`
+(quitan las excepciones `!installers/*`) para que los
+binarios vivan solo en la release.
+
+### Icono de descarga en la barra superior
+
+- Componente `src/components/layout/UpdateIcon.tsx`: icono
+  lucide `Download` renderizado en `AppHeader.tsx` junto al
+  botón MCP, solo cuando `useUpdateStore` tiene una
+  actualización disponible; con punto de color y tooltip con
+  la versión; al pulsarlo abre el diálogo de actualización.
+- Estado global: `src/stores/useUpdateStore.ts` (zustand)
+  con `status` (`idle | checking | available | downloading |
+  installed | error`), `update`, `progress`, `error` y las
+  acciones `check`, `download`, `restart`.
+- Hook `useAppUpdater` (bajo `src/app/`): ejecuta el check
+  una sola vez al iniciar, en segundo plano, y falla en
+  silencio.
 
 ## Reutilización
 
@@ -137,13 +167,19 @@ cerrar la spec. No se automatiza en esta versión.
 
 ## Orden de implementación
 
-1. Rust: plugins y configuración. Verificar con
+1. Claves de actualización (par Ed25519, privada fuera del
+   repo). Verificar: pública lista para `tauri.conf.json`.
+2. Rust: plugins y configuración. Verificar con
    `cargo check`.
-2. Capabilities y claves públicas. Verificar con
+3. Capabilities y claves públicas. Verificar con
    `cargo check`.
-3. Frontend: servicio y hook. Verificar con
+4. Frontend: servicio, store y hook. Verificar con
    `npm run build`.
-4. Frontend: aviso, diálogo y botón manual. Verificar con
-   `npm run build`.
-5. Publicar una release de prueba y validar el flujo
+5. Frontend: icono en AppHeader y diálogo con progreso.
+   Verificar con `npm run build`.
+6. Script `publish-release` (`.ps1` y `.sh`) y `.gitignore`
+   de `installers/`. Verificar: ejecución en seco con
+   `--dry-run` y `git status` limpio.
+7. ADR en `docs/decisions/` con la rutina de release.
+8. Publicar una release de prueba y validar el flujo
    completo contra GitHub real.

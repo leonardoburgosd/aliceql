@@ -6,10 +6,12 @@ import {
   ChevronDown,
   FolderOpen,
   Loader2,
+  RefreshCw,
   Save,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { fileService } from '../../services/platform/fileService';
+import { useUpdateStore } from '../../stores/useUpdateStore';
 import {
   useWorkspaceStore,
   type WorkspaceTab,
@@ -260,6 +262,23 @@ export function FileMenu() {
                 Ctrl+S
               </kbd>
             </span>
+          </button>
+
+          <div className="my-1 border-t border-outline-variant/30" role="separator" />
+
+          <button
+            type="button"
+            role="menuitem"
+            id="btn-check-updates"
+            onClick={() => {
+              setIsOpen(false);
+              void useUpdateStore.getState().check({ silent: false });
+            }}
+            title="Buscar actualizaciones en GitHub Releases"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-surface-bright text-left transition-colors"
+          >
+            <RefreshCw className="w-[14px] h-[14px] text-primary" strokeWidth={1.75} />
+            <span>Buscar actualizaciones</span>
           </button>
         </div>
       )}

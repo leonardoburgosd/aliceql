@@ -6,6 +6,7 @@ import { useAppStore } from '../../stores/useAppStore';
 import { cn } from '../../utils/cn';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { FileMenu } from './FileMenu';
+import { UpdateIcon } from './UpdateIcon';
 
 interface AppHeaderProps {
   onOpenTable: (tableName: string) => void;
@@ -128,6 +129,7 @@ export function AppHeader({ onOpenTable, onBack }: AppHeaderProps) {
             aria-hidden="true"
           />
         </button>
+        <UpdateIcon />
       </div>
 
       {/* Barra de búsqueda centrada */}

@@ -8,37 +8,39 @@ Inspirado en la interfaz y experiencia de VS Code según las especificaciones de
 
 ## ⬇️ Descarga e Instalación (Windows)
 
-Instaladores listos para usar, incluidos en este repositorio:
+Los instaladores se publican en **[GitHub Releases](https://github.com/leonardoburgosd/aliceql/releases)** (ya no se versionan en el repo):
 
 | Instalador | Descripción |
 | --- | --- |
-| **[AliceQL_0.1.7_x64-setup.exe](installers/AliceQL_0.1.7_x64-setup.exe)** | Recomendado. Instalador NSIS con desinstalador incluido. |
-| **[AliceQL_0.1.7_x64_en-US.msi](installers/AliceQL_0.1.7_x64_en-US.msi)** | Instalador MSI tradicional (Windows Installer / GPO). |
+| **`AliceQL_<versión>_x64-setup.exe`** | Recomendado. Instalador NSIS con desinstalador incluido. |
+| **`AliceQL_<versión>_x64_en-US.msi`** | Instalador MSI tradicional (Windows Installer / GPO). |
 
-1. Descarga uno de los instaladores (haz clic en el enlace y luego en **Download**).
+1. Abre la [última release](https://github.com/leonardoburgosd/aliceql/releases/latest) y descarga el instalador desde *Assets*.
 2. Ejecútalo y sigue el asistente. Requiere **WebView2** (ya incluido en Windows 11 y en Windows 10 actualizado).
 3. Abre **AliceQL** desde el menú Inicio.
 
-> Los instaladores corresponden a la versión **0.1.7**. Para regenerarlos: `npm run tauri build` (ver [Generar Instalador de Producción](#-generar-instalador-de-producción)).
+> A partir de la versión con updater, la propia app avisa de las versiones nuevas con un icono de descarga en la barra superior y las instala desde el diálogo de actualización. Para publicar una versión nueva: `scripts/publish-release.ps1` (ver [ADR-006](docs/decisions/README.md#adr-006-github-releases-como-canal-de-distribución-y-auto-actualización)).
 
 ---
 
 ## ⬇️ Descarga e Instalación (Linux)
 
-Instaladores listos para usar, incluidos en este repositorio (x86_64 / amd64):
+Los instaladores (x86_64 / amd64) se publican en **[GitHub Releases](https://github.com/leonardoburgosd/aliceql/releases)**:
 
 | Instalador | Descripción |
 | --- | --- |
-| **[AliceQL_0.1.7_amd64.deb](installers/AliceQL_0.1.7_amd64.deb)** | Paquete Debian/Ubuntu. Recomendado para Debian, Ubuntu y derivados. |
-| **[AliceQL_0.1.7_amd64.AppImage](installers/AliceQL_0.1.7_amd64.AppImage)** | Ejecutable portable. No requiere instalación. |
-| **[AliceQL-0.1.7-1.x86_64.rpm](installers/AliceQL-0.1.7-1.x86_64.rpm)** | Paquete RPM. Para Fedora, RHEL, openSUSE y derivados. |
+| **`AliceQL_<versión>_amd64.deb`** | Paquete Debian/Ubuntu. Recomendado para Debian, Ubuntu y derivados. |
+| **`AliceQL_<versión>_amd64.AppImage`** | Ejecutable portable. No requiere instalación. |
+| **`AliceQL-<versión>-1.x86_64.rpm`** | Paquete RPM. Para Fedora, RHEL, openSUSE y derivados. |
 
 ### Instalación
+
+Descarga el paquete desde la [última release](https://github.com/leonardoburgosd/aliceql/releases/latest) y ejecuta:
 
 **Debian / Ubuntu (.deb):**
 
 ```bash
-sudo apt install ./installers/AliceQL_0.1.7_amd64.deb
+sudo apt install ./AliceQL_0.1.7_amd64.deb
 # o, si ya está descargado:
 sudo dpkg -i AliceQL_0.1.7_amd64.deb
 ```
@@ -60,7 +62,7 @@ chmod +x AliceQL_0.1.7_amd64.AppImage
 
 > Requiere las librerías del sistema usadas por Tauri/WebKitGTK (por ejemplo `libwebkit2gtk-4.1`, `libgtk-3`). En la mayoría de distribuciones modernas ya están instaladas. Si falta alguna, el instalador `.deb` la declara como dependencia.
 
-> Los instaladores corresponden a la versión **0.1.7**. Para regenerarlos en Linux: `npm run tauri build` (ver [Generar Instalador de Producción](#-generar-instalador-de-producción)).
+> Los instaladores corresponden a la versión **0.1.7**. Para regenerarlos en Linux: `npm run tauri build` (ver [Generar Instalador de Producción](#-generar-instalador-de-producción)) y publicarlos con `./scripts/publish-release.sh`.
 
 ---
 

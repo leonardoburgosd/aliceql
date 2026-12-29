@@ -11,6 +11,7 @@ Este directorio documenta las decisiones arquitectónicas fundamentales tomadas 
 * [ADR-003: Zustand para la Gestión de Estado Global Desacoplado](#adr-003-zustand-para-la-gestión-de-estado-global-desacoplado)
 * [ADR-004: Capa de Abstracción Obligatoria para Servicios de Plataforma (Tauri IPC)](#adr-004-capa-de-abstracción-obligatoria-para-servicios-de-plataforma-tauri-ipc)
 * [ADR-005: Sistema de Diseño Tokenizado con Tailwind CSS v4](#adr-005-sistema-de-diseño-tokenizado-con-tailwind-css-v4)
+* [ADR-006: GitHub Releases como Canal de Distribución y Auto-Actualización](#adr-006-github-releases-como-canal-de-distribución-y-auto-actualización)
 
 ---
 
@@ -72,4 +73,20 @@ Este directorio documenta las decisiones arquitectónicas fundamentales tomadas 
   Implementar un sistema de tokens semánticos integrados con Tailwind CSS v4 y la función utilitaria `cn()` (`clsx` + `tailwind-merge`), encapsulando los primitivos visuales en `src/components/ui/`.
 * **Consecuencias:**
   - *Positivas:* Consistencia visual estricta, fácil mantenimiento del tema y cero duplicación de clases CSS arbitrarias.
+
+---
+
+### ADR-006: GitHub Releases como Canal de Distribución y Auto-Actualización
+
+* **Estado:** Aceptado (spec [004-actualizar-desde-github](../specs/004-actualizar-desde-github/spec.md), ampliada el 2026-12-29).
+* **Contexto:**
+  Los instaladores de AliceQL se versionaban en la carpeta `installers/` del repositorio, lo que infla el repo con binarios y no ofrece a la app instalada una forma de enterarse de que hay versión nueva. La app necesita detectar, descargar e instalar actualizaciones por su cuenta.
+* **Decisión:**
+  - **Distribución:** los instaladores (MSI, setup.exe, AppImage, `.deb`, `.rpm`) se publican como *assets* de una release `vX.Y.Z` en GitHub Releases, generada con `scripts/publish-release.ps1` (Windows) o `scripts/publish-release.sh` (Linux) mediante GitHub CLI (`gh`). La carpeta `installers/` queda fuera de Git (`.gitignore`); los binarios ya subidos se conservan en el historial sin reescribirlo.
+  - **Detección:** `tauri-plugin-updater` consulta `https://github.com/leonardoburgosd/aliceql/releases/latest/download/latest.json` al iniciar (y con «Buscar actualizaciones»), comparando `version` con la instalada.
+  - **Instalación:** `latest.json` incluye `signature` (Ed25519) y `url` por plataforma (`windows-x86_64` → NSIS setup.exe, `linux-x86_64` → AppImage). La app descarga, verifica la firma, instala y pide reiniciar. La interfaz muestra un **icono de descarga en la barra superior** cuando hay versión nueva.
+  - **Claves:** el par Ed25519 se genera con `tauri signer generate`; la privada vive fuera del repo en `C:\Users\Leo\.tauri\aliceql-updater.key` (o `~/.tauri/aliceql-updater.key` en Linux), expuesta a los scripts mediante `TAURI_SIGNING_PRIVATE_KEY`. La pública está en `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
+* **Consecuencias:**
+  - *Positivas:* el repo deja de acumular binarios; el usuario se actualiza desde la propia app sin descargar nada a mano; la firma Ed25519 garantiza que solo el mantenedor puede publicar actualizaciones aceptadas; un solo comando publica la release completa.
+  - *Mitigaciones:* si se pierde la clave privada, ninguna app instalada aceptará futuras actualizaciones (guardarla en un gestor de contraseñas); la release de Linux debe generarse en una máquina Linux (el AppImage no se compila en Windows), hasta entonces `latest.json` puede publicarse solo con `windows-x86_64` usando `--platforms windows`; no hay CI: la publicación depende de ejecutar el script en una máquina preparada.
 
