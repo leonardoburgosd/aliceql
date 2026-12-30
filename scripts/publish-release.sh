@@ -65,7 +65,11 @@ echo "==> 2/4 Recogiendo artefactos de bundle..."
 [ -d "$BUNDLE_DIR" ] || fail "No existe $BUNDLE_DIR. Compila antes (o quita --dry-run)."
 
 ASSETS=()
-find_asset() { find "$BUNDLE_DIR" -name "$1" -print -quit 2>/dev/null || true; }
+VERSION_ESCAPED="$(printf '%s' "$VERSION" | sed 's/[.[\*^$]/\\&/g')"
+find_asset() {
+  find "$BUNDLE_DIR" -type f -name "$1" -print 2>/dev/null \
+    | grep -E "[-_]${VERSION_ESCAPED}[/_.-]" | sort | head -n1 || true
+}
 
 EXE="$(find_asset '*-setup.exe')"
 MSI="$(find_asset '*.msi')"
@@ -74,7 +78,9 @@ DEB="$(find_asset '*.deb')"
 RPM="$(find_asset '*.rpm')"
 
 for f in "$EXE" "$MSI" "$APPIMAGE" "$DEB" "$RPM"; do
-  [ -n "$f" ] && ASSETS+=("$f")
+  if [ -n "$f" ]; then
+    ASSETS+=("$f")
+  fi
 done
 [ "${#ASSETS[@]}" -gt 0 ] || fail "No se encontraron instaladores en $BUNDLE_DIR."
 printf '   - %s\n' "${ASSETS[@]}"
@@ -117,7 +123,13 @@ echo "   -> $LATEST_PATH"
 
 # 6. Crear/subir la release ------------------------------------------------
 echo "==> 4/4 Publicando la release $TAG..."
-RELEASE_ASSETS=("${ASSETS[@]}" "$LATEST_PATH")
+SIGNATURES=()
+for f in "$EXE" "$MSI" "$APPIMAGE" "$DEB" "$RPM"; do
+  if [ -n "$f" ] && [ -f "$f.sig" ]; then
+    SIGNATURES+=("$f.sig")
+  fi
+done
+RELEASE_ASSETS=("${ASSETS[@]}" "${SIGNATURES[@]}" "$LATEST_PATH")
 
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "[DryRun] Se publicaria: gh release create $TAG con ${#RELEASE_ASSETS[@]} archivos."

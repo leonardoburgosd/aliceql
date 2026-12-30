@@ -56,7 +56,7 @@ siguiente.
 
 ## Publicación y validación
 
-- [ ] T11. Publicar una release de prueba en GitHub con
+- [x] T11. Publicar una release de prueba en GitHub con
   instalador, firma y `latest.json` para
   `windows-x86_64`.
   Verificar: el endpoint de `latest.json` responde 200 con

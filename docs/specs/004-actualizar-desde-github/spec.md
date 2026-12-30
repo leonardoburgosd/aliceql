@@ -307,10 +307,11 @@ script local que deja todo el proceso en un solo comando.
   Sin la primera release, esta función no tiene nada que
   detectar.
 - La **clave privada** de firma vive fuera del repo, en la
-  máquina de quien compila (variable
-  `TAURI_SIGNING_PRIVATE_KEY` o la ruta por defecto que use
-  el script). La ruta concreta se anota en
-  `docs/decisions/` al cerrar la spec. Si se pierde, las apps
+  máquina de quien compila: `C:\Users\Leo\.tauri\aliceql-updater.key`
+  en Windows o `~/.tauri/aliceql-updater.key` en Linux
+  (variable `TAURI_SIGNING_PRIVATE_KEY` o esa ruta por
+  defecto que usa el script). También queda anotada en
+  `docs/decisions/README.md` (ADR-006). Si se pierde, las apps
   ya instaladas no podrán recibir más actualizaciones.
 - La rutina de release queda automatizada en
   `scripts/publish-release.*`: subir versión en los tres

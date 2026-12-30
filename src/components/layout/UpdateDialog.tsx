@@ -18,6 +18,7 @@ export function UpdateDialog() {
   const update = useUpdateStore((state) => state.update);
   const progress = useUpdateStore((state) => state.progress);
   const error = useUpdateStore((state) => state.error);
+  const errorContext = useUpdateStore((state) => state.errorContext);
   const dialogOpen = useUpdateStore((state) => state.dialogOpen);
   const closeDialog = useUpdateStore((state) => state.closeDialog);
   const check = useUpdateStore((state) => state.check);
@@ -26,11 +27,25 @@ export function UpdateDialog() {
 
   const busy = status === 'downloading' || status === 'installing' || status === 'checking';
 
+  const retryAction =
+    errorContext === 'download'
+      ? () => void download()
+      : errorContext === 'restart'
+        ? () => void restart()
+        : () => void check({ silent: false });
+
+  const errorTitle =
+    errorContext === 'download'
+      ? 'Error al descargar la actualización'
+      : errorContext === 'restart'
+        ? 'Error al reiniciar'
+        : 'Error al buscar actualizaciones';
+
   const title =
     status === 'up-to-date'
       ? 'AliceQL está actualizado'
       : status === 'error'
-        ? 'Error al buscar actualizaciones'
+        ? errorTitle
         : status === 'installed'
           ? 'Actualización instalada'
           : 'Actualización disponible';
@@ -75,14 +90,19 @@ export function UpdateDialog() {
           )}
           {(status === 'downloading' || status === 'installing') && (
             <button type="button" className={secondaryButton} disabled>
-              Instalando…
+              {status === 'installing' ? 'Instalando…' : 'Descargando…'}
             </button>
           )}
           {status === 'installed' && (
-            <button type="button" className={primaryButton} onClick={() => void restart()}>
-              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
-              Reiniciar ahora
-            </button>
+            <>
+              <button type="button" className={secondaryButton} onClick={closeDialog}>
+                Más tarde
+              </button>
+              <button type="button" className={primaryButton} onClick={() => void restart()}>
+                <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                Reiniciar ahora
+              </button>
+            </>
           )}
           {status === 'up-to-date' && (
             <button type="button" className={primaryButton} onClick={closeDialog}>
@@ -94,11 +114,7 @@ export function UpdateDialog() {
               <button type="button" className={secondaryButton} onClick={closeDialog}>
                 Cerrar
               </button>
-              <button
-                type="button"
-                className={primaryButton}
-                onClick={() => void check({ silent: false })}
-              >
+              <button type="button" className={primaryButton} onClick={retryAction}>
                 <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Reintentar
               </button>

@@ -15,6 +15,8 @@ export type UpdateStatus =
   | 'up-to-date'
   | 'error';
 
+export type UpdateErrorContext = 'check' | 'download' | 'restart';
+
 interface UpdateState {
   /** Estado general del ciclo de actualización. */
   status: UpdateStatus;
@@ -24,6 +26,8 @@ interface UpdateState {
   progress: UpdateProgress | null;
   /** Mensaje de error en español, si lo hay. */
   error: string | null;
+  /** Operación que produjo el error actual. */
+  errorContext: UpdateErrorContext | null;
   /** Si el diálogo de actualización está abierto. */
   dialogOpen: boolean;
 
@@ -43,8 +47,53 @@ interface UpdateState {
   dismiss: () => void;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
+function rawErrorMessage(error: unknown): string {
+  if (typeof error === 'string') return error;
+  if (error instanceof Error) return error.message;
+  return '';
+}
+
+function friendlyErrorMessage(error: unknown, context: UpdateErrorContext): string {
+  const raw = rawErrorMessage(error).toLowerCase();
+
+  if (
+    raw.includes('signature') ||
+    raw.includes('minisign') ||
+    (raw.includes('verif') && raw.includes('updater'))
+  ) {
+    return 'La firma de la actualización no es válida. No se instaló nada y tu versión actual se conserva.';
+  }
+
+  if (
+    raw.includes('404') ||
+    raw.includes('not found') ||
+    raw.includes('no release') ||
+    raw.includes('release json') ||
+    raw.includes('latest.json')
+  ) {
+    return 'No hay ninguna versión publicada en GitHub todavía.';
+  }
+
+  if (
+    raw.includes('network') ||
+    raw.includes('connect') ||
+    raw.includes('dns') ||
+    raw.includes('timeout') ||
+    raw.includes('timed out') ||
+    raw.includes('offline') ||
+    raw.includes('request') ||
+    raw.includes('fetch') ||
+    raw.includes('http')
+  ) {
+    return 'No se pudo conectar con GitHub. Revisa tu conexión e inténtalo de nuevo.';
+  }
+
+  if (context === 'download') {
+    return 'No se pudo descargar o instalar la actualización. Tu versión actual se conserva.';
+  }
+  if (context === 'restart') {
+    return 'No se pudo reiniciar la aplicación. Ciérrala y ábrela de nuevo para aplicar la actualización.';
+  }
   return 'No se pudo consultar la actualización. Revisa tu conexión e inténtalo de nuevo.';
 }
 
@@ -53,6 +102,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   update: null,
   progress: null,
   error: null,
+  errorContext: null,
   dialogOpen: false,
 
   check: async (options) => {
@@ -63,7 +113,9 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     }
 
     // En revisión manual el diálogo se abre ya con el estado «Buscando…».
-    if (!silent) set({ status: 'checking', error: null, dialogOpen: true });
+    if (!silent) {
+      set({ status: 'checking', error: null, errorContext: null, dialogOpen: true });
+    }
 
     try {
       const update = await updaterService.checkForUpdate();
@@ -73,14 +125,26 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
           status: 'available',
           update,
           error: null,
+          errorContext: null,
           dialogOpen: silent ? get().dialogOpen : true,
         });
       } else if (!silent) {
-        set({ status: 'up-to-date', update: null, error: null, dialogOpen: true });
+        set({
+          status: 'up-to-date',
+          update: null,
+          error: null,
+          errorContext: null,
+          dialogOpen: true,
+        });
       }
     } catch (error) {
       if (!silent) {
-        set({ status: 'error', error: errorMessage(error), dialogOpen: true });
+        set({
+          status: 'error',
+          error: friendlyErrorMessage(error, 'check'),
+          errorContext: 'check',
+          dialogOpen: true,
+        });
       }
       // En modo silencioso (arranque) no se muestra nada: la app abre normal.
     }
@@ -93,7 +157,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     const { update, status } = get();
     if (!update || status === 'downloading' || status === 'installing') return;
 
-    set({ status: 'downloading', progress: null, error: null });
+    set({ status: 'downloading', progress: null, error: null, errorContext: null });
     try {
       await updaterService.downloadAndInstall(update, (progress) => {
         set({
@@ -101,15 +165,13 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
           progress,
         });
       });
-      set({ status: 'installed', progress: null });
+      set({ status: 'installed', progress: null, error: null, errorContext: null });
     } catch (error) {
       set({
         status: 'error',
         progress: null,
-        error:
-          error instanceof Error && error.message
-            ? error.message
-            : 'No se pudo descargar o instalar la actualización. Tu versión actual se conserva.',
+        error: friendlyErrorMessage(error, 'download'),
+        errorContext: 'download',
       });
     }
   },
@@ -118,7 +180,11 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     try {
       await updaterService.restartApp();
     } catch (error) {
-      set({ status: 'error', error: errorMessage(error) });
+      set({
+        status: 'error',
+        error: friendlyErrorMessage(error, 'restart'),
+        errorContext: 'restart',
+      });
     }
   },
 

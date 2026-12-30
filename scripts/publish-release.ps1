@@ -26,6 +26,17 @@ function Fail([string]$Message) {
     exit 1
 }
 
+function Invoke-GhQuiet([string[]]$Arguments) {
+    $previousEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & gh @Arguments *> $null
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousEap
+    }
+}
+
 # 1. Version consistente en los tres archivos ------------------------------
 $tauriConf = Get-Content (Join-Path $Root "src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json
 $version = $tauriConf.version
@@ -46,8 +57,9 @@ Write-Host "==> Version: $version (tag $tag)"
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     Fail "GitHub CLI (gh) no esta instalado: https://cli.github.com/"
 }
-& gh auth status 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) { Fail "gh no esta autenticado. Ejecuta: gh auth login" }
+if ((Invoke-GhQuiet -Arguments @("auth", "status")) -ne 0) {
+    Fail "gh no esta autenticado. Ejecuta: gh auth login"
+}
 
 # 3. Compilar con la clave de actualizacion --------------------------------
 $signingKey = $env:TAURI_SIGNING_PRIVATE_KEY
@@ -99,11 +111,18 @@ if (-not (Test-Path $bundleDir)) {
 }
 
 $assets = @()
-$exe = Get-ChildItem $bundleDir -Recurse -Filter "*-setup.exe" | Select-Object -First 1
-$msi = Get-ChildItem $bundleDir -Recurse -Filter "*.msi" | Select-Object -First 1
-$appImage = Get-ChildItem $bundleDir -Recurse -Filter "*.AppImage" | Select-Object -First 1
-$deb = Get-ChildItem $bundleDir -Recurse -Filter "*.deb" | Select-Object -First 1
-$rpm = Get-ChildItem $bundleDir -Recurse -Filter "*.rpm" | Select-Object -First 1
+$versionRegex = "[_\-]$([regex]::Escape($version))[_\-\.]"
+function Find-Artifact([string]$pattern) {
+    Get-ChildItem $bundleDir -Recurse -File -Filter $pattern |
+        Where-Object { $_.Name -match $versionRegex } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+}
+$exe = Find-Artifact "*-setup.exe"
+$msi = Find-Artifact "*.msi"
+$appImage = Find-Artifact "*.AppImage"
+$deb = Find-Artifact "*.deb"
+$rpm = Find-Artifact "*.rpm"
 
 foreach ($f in @($exe, $msi, $appImage, $deb, $rpm)) {
     if ($f) { $assets += $f.FullName }
@@ -151,9 +170,10 @@ if ($Platforms -contains "linux") { Add-Platform "linux-x86_64" $appImage }
 
 if ($platformMap.Count -eq 0) { Fail "latest.json quedaria sin plataformas. Revisa artefactos, firmas y -Platforms." }
 
+$releaseNotes = if ($Notes) { $Notes } else { "Version $version de AliceQL" }
 $latest = [ordered]@{
     version   = $version
-    notes     = $(if ($Notes) { $Notes } else { "Version $version de AliceQL" })
+    notes     = $releaseNotes
     pub_date  = $pubDate
     platforms = $platformMap
 }
@@ -164,7 +184,13 @@ Write-Host "   -> $latestPath"
 
 # 6. Crear/subir la release ------------------------------------------------
 Write-Host "==> 4/4 Publicando la release $tag..."
-$releaseAssets = $assets + @($latestPath)
+$signatures = @()
+foreach ($f in @($exe, $msi, $appImage, $deb, $rpm)) {
+    if ($f -and (Test-Path "$($f.FullName).sig")) {
+        $signatures += "$($f.FullName).sig"
+    }
+}
+$releaseAssets = $assets + $signatures + @($latestPath)
 
 if ($DryRun) {
     Write-Host "[DryRun] Se publicaria: gh release create $tag con $($releaseAssets.Count) archivos."
@@ -172,8 +198,7 @@ if ($DryRun) {
     exit 0
 }
 
-& gh release view $tag --repo $Repo 2>&1 | Out-Null
-$exists = $LASTEXITCODE -eq 0
+$exists = (Invoke-GhQuiet -Arguments @("release", "view", $tag, "--repo", $Repo)) -eq 0
 
 if ($exists -and -not $Force) {
     Fail "La release $tag ya existe. Usa -Force para sobrescribir sus assets."
@@ -183,7 +208,7 @@ if ($exists) {
     & gh release upload $tag --repo $Repo --clobber $releaseAssets
     if ($LASTEXITCODE -ne 0) { Fail "Fallo al subir los assets a $tag." }
 } else {
-    & gh release create $tag --repo $Repo --title "AliceQL $tag" --notes $Notes $releaseAssets
+    & gh release create $tag --repo $Repo --title "AliceQL $tag" --notes $releaseNotes $releaseAssets
     if ($LASTEXITCODE -ne 0) { Fail "Fallo al crear la release $tag." }
 }
 
@@ -191,7 +216,11 @@ if ($exists) {
 Write-Host "==> Verificando latest.json publicado..."
 try {
     $resp = Invoke-WebRequest -Uri "https://github.com/$Repo/releases/latest/download/latest.json" -UseBasicParsing
-    $published = ($resp.Content | ConvertFrom-Json).version
+    $content = $resp.Content
+    if ($content -is [byte[]]) {
+        $content = [System.Text.Encoding]::UTF8.GetString($content)
+    }
+    $published = ($content | ConvertFrom-Json).version
     if ($published -ne $version) {
         Fail "El endpoint devuelve version $published, esperaba $version (puede haber cache)."
     }

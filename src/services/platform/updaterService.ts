@@ -72,12 +72,16 @@ export const updaterService = {
   },
 };
 
+function formatDecimal(value: number, digits: number): string {
+  return value.toFixed(digits).replace('.', ',');
+}
+
 /** Formatea bytes como «4,2 MB de 15,3 MB» (coma decimal en español). */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  if (kb < 1024) return `${formatDecimal(kb, 1)} KB`;
   const mb = kb / 1024;
-  if (mb < 1024) return `${mb.toFixed(1)} MB`;
-  return `${(mb / 1024).toFixed(2)} GB`;
+  if (mb < 1024) return `${formatDecimal(mb, 1)} MB`;
+  return `${formatDecimal(mb / 1024, 2)} GB`;
 }
